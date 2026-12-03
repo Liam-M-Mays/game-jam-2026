@@ -98,7 +98,7 @@ static func _menu_block(lines : PackedStringArray) -> Vector2i:
 	return Vector2i(start, -1)
 
 
-## The path in a line like [code]preload("res://..."),[/code], or "" for any other line, a comment too.
+## The scene path in one preload line of the list, or "" for any other line, a comment too.
 static func _preload_path(line : String) -> String:
 	line = line.strip_edges()
 	if not line.begins_with('preload("'):
