@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://mv7buf160tw2"]
 
-[ext_resource type="Texture2D" uid="uid://cmsnrw3sxti0j" path="res://ART/Farm_food_growing_ass_bih.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://cmsnrw3sxti0j" path="res://assets/Art/Buildings/Farm_food_growing_ass_bih.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://d0plvjmb1nr0w" path="res://assets/Scripts/Buildings/farm.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 

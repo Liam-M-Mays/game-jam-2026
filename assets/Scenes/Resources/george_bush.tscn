@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://fdmon1owxpbq"]
 
-[ext_resource type="Texture2D" uid="uid://bo0liloh630hk" path="res://ART/George_Bush.png" id="1_xbtd3"]
+[ext_resource type="Texture2D" uid="uid://bo0liloh630hk" path="res://assets/Art/Environment/George_Bush.png" id="1_xbtd3"]
 [ext_resource type="Script" uid="uid://mvikb3fyy6c8" path="res://assets/Scripts/Resources/bush.gd" id="2_bush"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_wms0r"]

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d60jawn51j7"]
 
-[ext_resource type="Texture2D" uid="uid://bqokwlx75wipj" path="res://ART/Windmill_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://bqokwlx75wipj" path="res://assets/Art/Buildings/Windmill_build.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://bk2gil1oa77o" path="res://assets/Scripts/Buildings/windmill.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 

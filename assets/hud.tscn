@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" uid="uid://bnfevnynx58fv" path="res://Toast_Feed.gd" id="1_knk3d"]
 [ext_resource type="Script" uid="uid://dfon0pqexq34a" path="res://HUD.gd" id="1_uj4j1"]
-[ext_resource type="Texture2D" uid="uid://b30hablfkuedq" path="res://ART/shi.png" id="2_gudfk"]
+[ext_resource type="Texture2D" uid="uid://b30hablfkuedq" path="res://assets/Art/UI/shi.png" id="2_gudfk"]
 [ext_resource type="Script" uid="uid://bs3wgvy4ufnu8" path="res://Build_Menu.gd" id="3_gudfk"]
 [ext_resource type="Script" uid="uid://co4meqn1plgk2" path="res://Pause_Menu.gd" id="5_1m68m"]
 [ext_resource type="Script" uid="uid://dlp8jhgi8mfut" path="res://assets/Scripts/UI/hunger_bar.gd" id="6_hungerbar"]
-[ext_resource type="Texture2D" uid="uid://compi3rxl56bi" path="res://ART/GAMEOVER_text.png" id="8_mv3me"]
+[ext_resource type="Texture2D" uid="uid://compi3rxl56bi" path="res://assets/Art/UI/GAMEOVER_text.png" id="8_mv3me"]
 [ext_resource type="PackedScene" uid="uid://c4wkpanel7b2xq" path="res://assets/worker_panel.tscn" id="9_workers"]
 [ext_resource type="Texture2D" uid="uid://c5jjd6navvb07" path="res://assets/Art/UI/settings_ui.png" id="22_newart"]
 [ext_resource type="Texture2D" uid="uid://cct725err0u43" path="res://assets/Art/UI/hunger_bar.png" id="23_hungerart"]

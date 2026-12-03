@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cminerhut7x2q"]
 
-[ext_resource type="Texture2D" uid="uid://b6oadg7qk28ub" path="res://ART/minor_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://b6oadg7qk28ub" path="res://assets/Art/Buildings/minor_build.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://b1fk0276mp2up" path="res://assets/Scripts/Buildings/lumberjack.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 [ext_resource type="PackedScene" uid="uid://cxcltn73yu7fw" path="res://assets/Scenes/Resources/Drops/rock.tscn" id="4_drop"]

@@ -2,20 +2,18 @@
 
 [ext_resource type="Script" uid="uid://w0xs4pt03wem" path="res://Main_Menu.gd" id="1_wugcc"]
 [ext_resource type="Script" uid="uid://fmylrcu361v3" path="res://assets/Scripts/Meeple/menu_meeple_spawner.gd" id="4_spawner"]
-[ext_resource type="Texture2D" uid="uid://4fiwuumegt1s" path="res://ART/sky_sprites_trees2.tres" id="5_domf7"]
-[ext_resource type="Texture2D" uid="uid://x200khdp0ig0" path="res://ART/sky_sprites_trees1.tres" id="6_es6ti"]
-[ext_resource type="Texture2D" uid="uid://bmpxugd4jadpy" path="res://ART/sky_sprites_mountains2.tres" id="7_t301m"]
-[ext_resource type="Texture2D" uid="uid://b1rkpw2ub3gk0" path="res://ART/sky_sprites_mountains1.tres" id="8_wrfco"]
-[ext_resource type="Texture2D" uid="uid://mwo2krs3ioat" path="res://ART/sky_sprites_sky.tres" id="9_teegn"]
+[ext_resource type="Texture2D" uid="uid://4fiwuumegt1s" path="res://assets/Art/Environment/sky_sprites_trees2.tres" id="5_domf7"]
+[ext_resource type="Texture2D" uid="uid://x200khdp0ig0" path="res://assets/Art/Environment/sky_sprites_trees1.tres" id="6_es6ti"]
+[ext_resource type="Texture2D" uid="uid://bmpxugd4jadpy" path="res://assets/Art/Environment/sky_sprites_mountains2.tres" id="7_t301m"]
+[ext_resource type="Texture2D" uid="uid://b1rkpw2ub3gk0" path="res://assets/Art/Environment/sky_sprites_mountains1.tres" id="8_wrfco"]
+[ext_resource type="Texture2D" uid="uid://mwo2krs3ioat" path="res://assets/Art/Environment/sky_sprites_sky.tres" id="9_teegn"]
 [ext_resource type="Script" path="res://assets/Scripts/UI/settings_button.gd" id="10_setbtn"]
 [ext_resource type="PackedScene" path="res://assets/Scenes/UI/settings_menu.tscn" id="11_setmenu"]
 [ext_resource type="Texture2D" uid="uid://c5jjd6navvb07" path="res://assets/Art/UI/settings_ui.png" id="12_newart"]
-
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_3kq1t"]
-load_path = "res://.godot/imported/Mighty_meeple_logo_andbutons.png-c37c5cdf2e332fb5e3531340492bc104.ctex"
+[ext_resource type="Texture2D" uid="uid://c8g4e1jhi7wup" path="res://assets/Art/UI/Mighty_meeple_logo_andbutons.png" id="13_logo"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_spy7q"]
-atlas = SubResource("CompressedTexture2D_3kq1t")
+atlas = ExtResource("13_logo")
 region = Rect2(-19, 22, 510, 134)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_start_gray_normal"]

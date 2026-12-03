@@ -7,5 +7,8 @@
 # Add the rest of the team back to the line below before switching that on.
 *           @Liam-M-Mays
 
+# Source art has no owner, so an art-only pull request needs no review once that is on.
+/ART/
+
 # Workflow, CI and repo rules: the lead programmer signs off.
 /.github/   @Liam-M-Mays

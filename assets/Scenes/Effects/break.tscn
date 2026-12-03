@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bhx0ofrp05p8e"]
 
-[ext_resource type="Texture2D" uid="uid://c4o45jvlqtnp3" path="res://ART/Spark_Spritesheet.png" id="1_nwgqi"]
+[ext_resource type="Texture2D" uid="uid://c4o45jvlqtnp3" path="res://assets/Art/Environment/Spark_Spritesheet.png" id="1_nwgqi"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lkeo1"]
 atlas = ExtResource("1_nwgqi")

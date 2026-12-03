@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dvj52ktr0pqxh"]
 
-[ext_resource type="Texture2D" uid="uid://dm5vtc1siv2d8" path="res://ART/stone_pile_sheet.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://dm5vtc1siv2d8" path="res://assets/Art/Buildings/stone_pile_sheet.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://n3jjbjcel18r" path="res://assets/Scripts/Buildings/storage.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 

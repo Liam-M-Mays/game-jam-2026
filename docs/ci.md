@@ -82,7 +82,7 @@ GODOT="/path/to/Godot" bash .github/ci/run_tests.sh --only=job_matching
 | Workflow | What it does |
 | --- | --- |
 | `labeler.yml` | Adds `area/...` labels to a pull request from the files it touches, so a reviewer sees at a glance whether scenes are involved |
-| `art-lane.yml` | Lets art-only pull requests merge themselves. Switched off until the art folders are split, see [art-folders.md](art-folders.md) |
+| `art-lane.yml` | Lets art-only pull requests merge themselves once the repo owner turns on auto-merge, see [art-folders.md](art-folders.md) |
 
 ## Changing the setup
 
