@@ -128,3 +128,11 @@ position = Vector2(4.5, -10.5)
 texture = ExtResource("1_tex")
 hframes = 16
 frame = 15
+
+[node name="Base" type="ReferenceRect" parent="." unique_id=805028462]
+offset_left = -1.0
+offset_top = -2.5
+offset_right = 8.0
+offset_bottom = 1.0
+mouse_filter = 2
+border_width = 0.1

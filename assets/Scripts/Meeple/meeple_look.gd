@@ -13,6 +13,8 @@ const OUTLINE_SHADER := preload("res://assets/Shaders/outline.gdshader")
 @export var wobble_speed := 1.5
 @export var wander_radius := 60.0
 @export var wander_speed := 30
+## How many times faster a meeple walks along a road.
+@export var road_speed := 1.5
 @export var wander_pause_min := 1.0
 @export var wander_pause_max := 3.5
 @export var wander_ring := 2

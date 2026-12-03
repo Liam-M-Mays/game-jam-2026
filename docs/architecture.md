@@ -18,6 +18,7 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [Scene tree of the ground scene](#scene-tree-of-the-ground-scene)
 - [From click to finished building](#from-click-to-finished-building)
 - [Meeple job lifecycle](#meeple-job-lifecycle)
+- [How meeples find their way](#how-meeples-find-their-way)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
 - [Class diagrams](#class-diagrams)
@@ -47,7 +48,7 @@ flowchart LR
 
     subgraph world ["World: game scene on the giant"]
         buildSystem["BuildSystem: placement mode"]
-        grid["Grid: cells, map generation"]
+        grid["Grid: cells, map generation, where meeples can walk (WalkGrid)"]
         harvestable["Trees, rocks, bushes"]
         drop["Resource drops"]
         building["Buildings"]
@@ -277,6 +278,14 @@ stateDiagram-v2
     Dead --> [*]
 ```
 
+## How meeples find their way
+
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 3.5 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A fine cell is solid when it is off the world or its centre is inside a building's base. The base is a `ReferenceRect` named `Base` in each building's scene, shown only in the editor; `GridObject.walk_base()` reads it. Farms and trees have none, so meeples walk over them. `WalkGrid` keeps every base inside its building's own cells, 1.75 pixels in from their sides and off their front half, so there is always a gap between two buildings and nothing can be walled off. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
+
+A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a base, the free spot on the building's cells nearest the meeple. When the straight line there is clear and the trip is short, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms for the first 2 seconds, so a loaded save gets going). The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `Grid.road_prefer` times as long as walking straight; roads are a small `AStar2D` of their own, and a meeple walks `MeepleLook.road_speed` times faster on them. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
+
+When `Grid.place` puts down a base, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples whose next leg crosses it ask for a new route. A meeple also checks its next leg at each point of its route when a base was added since (`WalkGrid.version`).
+
 ## Building construction lifecycle
 
 These states have no names in code. They come from four flags, the land timer and two groups in `building.gd`.
@@ -387,6 +396,22 @@ classDiagram
         +has_road(cell) / can_have_road(cell)
         +add_road(cell) / remove_road(cell)
         +road_coords() / restore_road(coords)
+        +walk: WalkGrid
+        +path_budget_ms: float = 1.0
+        +road_prefer: float = 1.1
+        +queue_path(meeple)
+    }
+    class WalkGrid {
+        +version: int
+        +road_speed / road_prefer: float
+        +build(cells, grid_size, cell_scale)
+        +add_base(obj) / remove_base(obj)
+        +set_road(coords, on)
+        +find_route(from, to): points and road legs
+        +reach_point(goal, stop_cells, from)
+        +walks_straight(from, to) / clear_line(from, to)
+        +is_free(at) / free_point(at)
+        +region_at(at)
     }
     class AreaIndex {
         +add(item, at) / remove(item, at) / move(item, from, to)
@@ -426,6 +451,8 @@ classDiagram
         +flash(color)
         +reject()
         +spawn_effect(scene)
+        +walk_base(): Rect2 from its Base child
+        +blocks_walking(): bool
         #_on_clicked()
     }
     class BuildSystem {
@@ -638,6 +665,8 @@ classDiagram
     Standing ..> Harvestable : node, while awake
     Cell ..> CellLayer : lit by
     Grid ..> RoadLayer : roads by coords, drawn by
+    Grid ..> WalkGrid : walk, where meeples can go and their routes
+    WalkGrid ..> GridObject : walks around its base
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -691,6 +720,8 @@ classDiagram
         +global_position: Vector2
         +tick(delta): bool
         +move_to(pos, stop_cells)
+        +find_path()
+        +make_way(box)
         +stop()
         +leave_workplace()
         +has_arrived(): bool
@@ -705,6 +736,7 @@ classDiagram
     class MeepleLook {
         <<scene>>
         +speed: int
+        +road_speed: float = 1.5
         +wander_radius: float
         +draw(item, body_color, frame, head_offset_y)
         +draw_outline(items, body_color, frame, head_offset_y)

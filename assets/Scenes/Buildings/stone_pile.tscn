@@ -47,3 +47,11 @@ area = NodePath("Area2D")
 position = Vector2(-0.5, -2.5)
 scale = Vector2(0.99999994, 0.99999994)
 shape = SubResource("RectangleShape2D_1")
+
+[node name="Base" type="ReferenceRect" parent="." unique_id=278305330]
+offset_left = -4.0
+offset_top = -2.5
+offset_right = 3.0
+offset_bottom = 2.5
+mouse_filter = 2
+border_width = 0.1

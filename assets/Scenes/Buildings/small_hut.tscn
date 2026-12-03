@@ -50,3 +50,11 @@ area = NodePath("Area2D")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=966532175]
 position = Vector2(0, -3)
 shape = SubResource("RectangleShape2D_1")
+
+[node name="Base" type="ReferenceRect" parent="." unique_id=1750782401]
+offset_left = -3.0
+offset_top = -2.5
+offset_right = 3.0
+offset_bottom = 1.0
+mouse_filter = 2
+border_width = 0.1

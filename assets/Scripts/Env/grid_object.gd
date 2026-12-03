@@ -20,6 +20,9 @@ var cells : Array[Cell] = []
 var _base_scale : Vector2
 var _base_offset : Vector2
 var _tweens := {}
+## The box meeples walk around, read from the "Base" child. See walk_base.
+var _walk_base := Rect2()
+var _walk_base_read := false
 
 func _ready() -> void:
 	_base_scale = scale
@@ -32,9 +35,30 @@ func _ready() -> void:
 	area.input_event.connect(_on_area_input_event)
 	area.mouse_entered.connect(_set_hovered.bind(true))
 	area.mouse_exited.connect(_set_hovered.bind(false))
+	# The Base is only read, once. Freeing it saves a node per building.
+	walk_base()
+	var base := get_node_or_null(^"Base")
+	if base != null:
+		base.queue_free()
 
 func _on_clicked() -> void:
 	pass
+
+## The box at the foot of the art that meeples walk around, in art pixels from the first cell's position.
+## It is the ReferenceRect child named "Base", drawn only in the editor. With no Base, meeples walk over it.
+## WalkGrid keeps the box inside the object's own cells, whatever it says.
+func walk_base() -> Rect2:
+	if not _walk_base_read:
+		_walk_base_read = true
+		var base := get_node_or_null(^"Base") as ReferenceRect
+		# The offsets, not position and size: those are only worked out once the rect is in the tree.
+		if base != null:
+			_walk_base = Rect2(base.offset_left, base.offset_top, base.offset_right - base.offset_left, base.offset_bottom - base.offset_top)
+	return _walk_base
+
+## True when meeples walk around this object's base.
+func blocks_walking() -> bool:
+	return walk_base().has_area()
 
 func set_selected(on : bool, tint := Color.WHITE) -> void:
 	material.set_shader_parameter("selected", on)
