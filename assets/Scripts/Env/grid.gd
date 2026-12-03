@@ -24,7 +24,7 @@ const CELL_OUTLINE : Array[Vector2] = [
 
 @export var building_clearance := 4
 ## How long finding meeples' routes may take each frame, in milliseconds. Meeples whose turn has not come
-## stand and wait, usually a frame or two.
+## walk straight meanwhile when the line is clear, else stand and wait, usually a frame or two.
 @export var path_budget_ms := 1.0
 ## A long trip goes by road when going by road takes at most this many times as long as walking straight.
 @export var road_prefer := 1.1
@@ -48,10 +48,10 @@ const CELL_AREA := 35.0
 const JAM_CELLS := 2091
 ## How many points along the edge of a round world get their own distance from the middle.
 const EDGE_POINTS := 360
-## For this long after the world opens, finding routes may take LOAD_PATH_BUDGET_MS a frame, so the
-## meeples of a loaded save all get going.
-const LOAD_PATH_TIME_MS := 2000
-const LOAD_PATH_BUDGET_MS := 6.0
+## While more than this many meeples wait for a route, as after loading a save, finding routes may
+## take BUSY_PATH_BUDGET_MS a frame, so the queue empties.
+const PATH_BACKLOG := 30
+const BUSY_PATH_BUDGET_MS := 6.0
 ## The side of a bucket of trees, rocks and bushes, in cells. See AreaIndex.
 const STANDING_AREA_CELLS := 4
 
@@ -105,7 +105,6 @@ var _round_radius := 0.0
 var walk : WalkGrid
 ## Meeples waiting for a route, served in turn at the start of each frame.
 var _path_queue : Array[Meeple] = []
-var _opened_at := 0
 
 func _ready() -> void:
 	var started := Time.get_ticks_usec()
@@ -138,7 +137,6 @@ func _ready() -> void:
 		_place_start_building()
 		_generate_resources()
 	walk.finish_load()
-	_opened_at = Time.get_ticks_msec()
 	SaveGame.world_opened(self)
 	if OS.is_debug_build():
 		print("World built in %d ms, %d cells" % [(Time.get_ticks_usec() - started) / 1000, _coords_of.size()])
@@ -353,12 +351,14 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 		walk.add_base(obj)
 		_make_way(walk.base_box(obj))
 
-## Meeples standing on `box` step off it, and meeples whose way crosses it find a new one.
+## Meeples standing on `box` step off it, and meeples whose way crosses it find a new one. Only the
+## meeples whose way is near the box are asked.
 func _make_way(box : Rect2) -> void:
 	if not box.has_area():
 		return
 	for meeple in _meeples:
-		meeple.make_way(box)
+		if meeple.way_box.intersects(box):
+			meeple.make_way(box)
 
 ## Finds `meeple` a route when its turn comes, at the start of a frame. See WalkGrid.find_route.
 func queue_path(meeple : Meeple) -> void:
@@ -368,7 +368,7 @@ func queue_path(meeple : Meeple) -> void:
 func _serve_paths() -> void:
 	if _path_queue.is_empty():
 		return
-	var budget := LOAD_PATH_BUDGET_MS if Time.get_ticks_msec() - _opened_at < LOAD_PATH_TIME_MS else path_budget_ms
+	var budget := BUSY_PATH_BUDGET_MS if _path_queue.size() > PATH_BACKLOG else path_budget_ms
 	var started := Time.get_ticks_usec()
 	var served := 0
 	while served < _path_queue.size():

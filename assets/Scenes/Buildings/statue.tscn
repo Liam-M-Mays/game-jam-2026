@@ -40,3 +40,11 @@ footprint_depth = 3
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1172640385]
 position = Vector2(16, -19.5)
 shape = SubResource("RectangleShape2D_1")
+
+[node name="Base" type="ReferenceRect" parent="." unique_id=1390275518]
+offset_left = 8.0
+offset_top = 7.5
+offset_right = 30.0
+offset_bottom = 11.0
+mouse_filter = 2
+border_width = 0.1

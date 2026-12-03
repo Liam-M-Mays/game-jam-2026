@@ -3,7 +3,6 @@ extends GameTest
 ## so buildings never wall anything off; a route never crosses a base; and a building placed on meeples
 ## sends them around it.
 
-const MEEPLE_SCENE := preload("res://assets/Scenes/Meeple/meeple.tscn")
 ## Every building whose base meeples walk around, 1 and 2 cells wide.
 const BLOCKING : Array[PackedScene] = [
 	preload("res://assets/Scenes/Buildings/barn.tscn"),
@@ -112,7 +111,7 @@ func test_buildings_never_wall_anything_off() -> void:
 		var region := walk._run_label[0]
 		var cut_off := 0
 		for building in placed:
-			if walk.region_at(_goal_of(building, Vector2.ZERO)) != region:
+			if walk._region(walk.cell_key(_goal_of(building, Vector2.ZERO))) != region:
 				cut_off += 1
 		check_eq(cut_off, 0, "every building can be reached, with bases grown by %s" % grow)
 		after_each()
@@ -179,3 +178,44 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 				arrived += 1
 	check_eq(inside, 0, "neither meeple walks over the base")
 	check_eq(arrived, 2, "both meeples still reach where they were going")
+	after_each()
+
+	# A wall of huts with a gap, so the way from above it to below turns, then a hut put across a
+	# leg after the first, which the meeple has not reached yet.
+	await _set_up(30)
+	walk = _grid.walk
+	for x in range(2, 28, 2):
+		if x != 14:
+			_grid.place(HUT_SCENE.instantiate(), [_grid.at(x, 14), _grid.at(x + 1, 14)] as Array[Cell])
+	var meeple := _grid.spawn_meeple(_grid.at(4, 6).position)
+	meeple.move_to(_grid.to_global(_grid.at(18, 24).position))
+	_grid._serve_paths()
+	var way := meeple._path.duplicate()
+	var later := false
+	for k in range(1, way.size()):
+		for step in range(1, 10):
+			var cell := _grid.cell_at(_grid.to_global(way[k - 1].lerp(way[k], step / 10.0)))
+			var right := _grid.cell_at_coords(_grid.coords_of(cell) + Vector2i(1, 0)) if cell != null else null
+			if cell == null or right == null or cell.occupant != null or right.occupant != null:
+				continue
+			var hut : Building = HUT_SCENE.instantiate()
+			_grid.place(hut, [cell, right] as Array[Cell])
+			later = not walk.clear_line(way[k - 1], way[k]) and walk.clear_line(meeple.position, way[0])
+			if later:
+				break
+			_grid.lift(hut)
+			_grid.remove_child(hut)
+			hut.free()
+		if later:
+			break
+	check(later, "a hut crosses a later leg of the way and not the first")
+	inside = 0
+	for frame in range(1800):
+		_grid._serve_paths()
+		if meeple.has_arrived():
+			break
+		meeple.tick(1.0 / 60.0)
+		if not walk.is_free(meeple.position):
+			inside += 1
+	check_eq(inside, 0, "the meeple does not walk over a hut put across a later leg")
+	check(meeple.has_arrived(), "the meeple still gets there")

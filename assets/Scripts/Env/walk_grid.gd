@@ -45,8 +45,6 @@ const NOWHERE := Vector2i(-1000000, -1000000)
 ## base that comes or goes. It takes a few milliseconds there.
 const SMALL_WORLD := 200000
 
-## Goes up each time a base is added, so a meeple knows its route may be blocked now.
-var version := 0
 ## How much faster a meeple walks on a road. Grid sets it from MeepleLook.
 var road_speed := 1.5
 ## A trip takes the roads when going by road takes at most this many times as long as walking straight.
@@ -90,13 +88,26 @@ func build(cells : Array[Vector2i], grid_size : int, cell_scale : Vector2) -> vo
 	if cells.is_empty():
 		return
 	var keys := PackedInt32Array()
-	var low := Vector2(INF, INF)
-	var high := -low
-	for coords in cells:
-		keys.append(coords.y * grid_size + coords.x)
-		var at := _anchor(coords)
-		low = low.min(at)
-		high = high.max(at)
+	keys.resize(cells.size())
+	# The box around the cells' anchors (see _anchor), worked out in place, as this runs for every cell.
+	var x_min := 1 << 30
+	var x_max := -x_min
+	var y_min := x_min
+	var y_max := -x_min
+	for k in range(cells.size()):
+		var coords := cells[k]
+		keys[k] = coords.y * grid_size + coords.x
+		var x := 7 * coords.x + 5 * coords.y
+		if x < x_min:
+			x_min = x
+		if x > x_max:
+			x_max = x
+		if coords.y < y_min:
+			y_min = coords.y
+		if coords.y > y_max:
+			y_max = coords.y
+	var low := Vector2(x_min, 5 * y_min)
+	var high := Vector2(x_max, 5 * y_max)
 	keys.sort()
 	# One solid fine cell all round, so a line between two fine cells inside never leaves the arrays.
 	_i0 = _fine_x(low.x - 4.0) - 1
@@ -170,7 +181,6 @@ func add_base(obj : GridObject) -> void:
 		return
 	_bases[obj.get_instance_id()] = ids
 	_set_solid(ids, true)
-	version += 1
 	_labels_dirty = _labels_dirty or _near_edge(ids)
 
 ## Frees the base of `obj` again. Grid calls this when it lifts `obj`.
@@ -202,7 +212,7 @@ func set_road(coords : Vector2i, on : bool) -> void:
 	if on and not _road_graph.has_point(id):
 		_road_graph.add_point(id, at)
 		for link in ROAD_LINKS:
-			if _road_graph.has_point(_road_id(coords + link)):
+			if _has_road(coords + link):
 				_road_graph.connect_points(id, _road_id(coords + link))
 		if not _road_buckets.has(bucket):
 			_road_buckets[bucket] = []
@@ -255,14 +265,10 @@ func reach_point(goal : Vector2, stop_cells : Array[Cell], from : Vector2) -> Ve
 func cell_key(at : Vector2) -> Vector2i:
 	return _cell(at / _scale)
 
-## True when a meeple can walk from `from` to `to` in a straight line now, without asking for a route:
-## the line is clear and the trip is too short to go by road, or there are no roads.
-func walks_straight(from : Vector2, to : Vector2) -> bool:
-	var a := from / _scale
-	var b := to / _scale
-	if not _road_buckets.is_empty() and a.distance_to(b) >= ROAD_MIN_TRIP * CELL_LENGTH:
-		return false
-	return _is_free(_cell(a)) and _los(a, b)
+## True when going from `from` to `to`, in Grid's space, by road might be quicker than walking
+## straight, so the trip needs a route even when the line is clear.
+func may_take_road(from : Vector2, to : Vector2) -> bool:
+	return not _road_ends(from / _scale, to / _scale).is_empty()
 
 ## True when the straight line from `from` to `to`, in Grid's space, crosses no base and stays on the world.
 func clear_line(from : Vector2, to : Vector2) -> bool:
@@ -285,10 +291,6 @@ func find_route(from : Vector2, to : Vector2) -> Dictionary:
 	for i in range(points.size()):
 		points[i] *= _scale
 	return {"points": points, "road": road}
-
-## The part of the world the free fine cell at `at`, in Grid's space, is in. -1 when it is solid.
-func region_at(at : Vector2) -> int:
-	return _region(_cell(at / _scale))
 
 ## True when the straight line from `a` to `b`, in art pixels, crosses no solid fine cell. A step
 ## that crosses a corner checks both fine cells beside it, as the search does.
@@ -316,28 +318,39 @@ func _los(a : Vector2, b : Vector2) -> bool:
 
 # ------------------------------------------------------------------------------------------------ routes
 
-func _road_route(from : Vector2, to : Vector2, points : PackedVector2Array, road : PackedByteArray) -> bool:
+## The road cells where a trip from `from` to `to`, in art pixels, would join and leave the roads,
+## when going by road might be quicker than walking straight. Empty otherwise.
+func _road_ends(from : Vector2, to : Vector2) -> Array[Vector2i]:
 	var direct := from.distance_to(to)
 	if direct < ROAD_MIN_TRIP * CELL_LENGTH or _road_buckets.is_empty():
-		return false
+		return []
 	var enter := _nearest_road(from)
+	if enter == NOWHERE:
+		return []
 	var leave := _nearest_road(to)
-	if enter == NOWHERE or leave == NOWHERE or enter == leave:
-		return false
+	if leave == NOWHERE or enter == leave:
+		return []
 	if _road_groups_dirty:
 		_group_roads()
 	if _road_groups[enter] != _road_groups[leave]:
-		return false
+		return []
 	var off_road := from.distance_to(_anchor(enter)) + _anchor(leave).distance_to(to)
 	if off_road + _anchor(enter).distance_to(_anchor(leave)) / road_speed > direct * road_prefer:
+		return []
+	return [enter, leave]
+
+func _road_route(from : Vector2, to : Vector2, points : PackedVector2Array, road : PackedByteArray) -> bool:
+	var ends := _road_ends(from, to)
+	if ends.is_empty():
 		return false
-	var along := _road_graph.get_point_path(_road_id(enter), _road_id(leave))
+	var along := _road_graph.get_point_path(_road_id(ends[0]), _road_id(ends[1]))
 	if along.size() < 2:
 		return false
 	var length := 0.0
 	for i in range(1, along.size()):
 		length += along[i - 1].distance_to(along[i])
-	if off_road + length / road_speed > direct * road_prefer:
+	var off_road := from.distance_to(_anchor(ends[0])) + _anchor(ends[1]).distance_to(to)
+	if off_road + length / road_speed > from.distance_to(to) * road_prefer:
 		return false
 	_fine_route(from, along[0], points, road)
 	# Keep the road's corners, then go straight wherever the line stays on the road.
@@ -464,7 +477,7 @@ func _group_roads() -> void:
 				var at : Vector2i = queue.pop_back()
 				for link in ROAD_LINKS:
 					var next := at + link
-					if not _road_groups.has(next) and _road_graph.has_point(_road_id(next)):
+					if not _road_groups.has(next) and _has_road(next):
 						_road_groups[next] = group
 						queue.append(next)
 			group += 1
@@ -559,6 +572,11 @@ func _anchor(coords : Vector2i) -> Vector2:
 func _road_id(coords : Vector2i) -> int:
 	return coords.x + coords.y * _grid_size
 
+## True when the cell at `coords` has a road. A cell off the grid has none, though its id may be another cell's.
+func _has_road(coords : Vector2i) -> bool:
+	return coords.x >= 0 and coords.y >= 0 and coords.x < _grid_size and coords.y < _grid_size \
+			and _road_graph.has_point(_road_id(coords))
+
 func _fine_x(x : float) -> int:
 	return floori((x - ORIGIN.x) / STEP.x)
 
@@ -593,16 +611,20 @@ func _box_ids(box : Rect2) -> Rect2i:
 	return Rect2i(x0, y0, maxi(x1 - x0, 0), maxi(y1 - y0, 0))
 
 ## The fine cells the base of `obj` makes solid. Whatever the base says, it is kept inside the
-## building's first row of cells, MARGIN in from their edges.
+## building's front row of cells, MARGIN in from their edges. The base is measured from the first cell.
 func _base_ids(obj : GridObject) -> Rect2i:
-	var anchor : Vector2 = obj.cells[0].position / _scale
+	var front := obj.cells[0].position
+	for cell in obj.cells:
+		if cell.position.y > front.y or (cell.position.y == front.y and cell.position.x < front.x):
+			front = cell.position
 	var across := 0
 	for cell in obj.cells:
-		if cell.position.y == obj.cells[0].position.y:
+		if cell.position.y == front.y:
 			across += 1
-	var allowed := Rect2(anchor + ORIGIN + MARGIN, Vector2(CELL_SIZE.x * across, CELL_SIZE.y) - MARGIN * 2.0)
+	var corner := front / _scale + ORIGIN + MARGIN
+	var allowed := Rect2(corner, Vector2(CELL_SIZE.x * across, CELL_SIZE.y) - MARGIN * 2.0)
 	var base := obj.walk_base()
-	return _box_ids(Rect2(anchor + base.position, base.size).intersection(allowed))
+	return _box_ids(Rect2(obj.cells[0].position / _scale + base.position, base.size).intersection(allowed))
 
 func _set_solid(ids : Rect2i, on : bool) -> void:
 	_astar.fill_solid_region(ids, on)

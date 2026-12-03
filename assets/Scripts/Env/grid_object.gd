@@ -35,11 +35,12 @@ func _ready() -> void:
 	area.input_event.connect(_on_area_input_event)
 	area.mouse_entered.connect(_set_hovered.bind(true))
 	area.mouse_exited.connect(_set_hovered.bind(false))
-	# The Base is only read, once. Freeing it saves a node per building.
+	# The Base is only read, once. Freeing it now, not at the end of the frame, saves a node per
+	# building while a save loads.
 	walk_base()
 	var base := get_node_or_null(^"Base")
 	if base != null:
-		base.queue_free()
+		base.free()
 
 func _on_clicked() -> void:
 	pass
