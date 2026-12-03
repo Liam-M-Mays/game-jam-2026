@@ -74,6 +74,11 @@ var _coords_of := {}
 var _keep_clear : Array[Cell] = []
 var _building_cells : Array[Vector2i] = []
 var _cell_layer : CellLayer
+## The cells with a road, by coords. Roads are only for looks: nothing walks, builds or grows differently on them,
+## apart from trees, rocks and bushes not growing there.
+var _roads : Dictionary[Vector2i, bool] = {}
+## Null on test grids that skip _ready.
+var _road_layer : RoadLayer
 var _meeple_look : MeepleLook
 var _meeples : Array[Meeple] = []
 ## One copy of each drop scene, out of the tree. Every drop draws from the copy of its scene.
@@ -99,6 +104,9 @@ func _ready() -> void:
 	_cell_offset = template.offset
 	_cell_layer = CellLayer.new(template)
 	template.free()
+	# Added before the cell layer, so placement lights draw over roads.
+	_road_layer = RoadLayer.new(self, _roads, _cell_scale)
+	add_child(_road_layer)
 	add_child(_cell_layer)
 	if world_cells > 0:
 		_seed_world()
@@ -316,6 +324,7 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 	if obj is Building:
 		for cell in cells:
 			_building_cells.append(_coords_of[cell])
+			remove_road(cell)
 	_sort_into_row(obj)
 	if obj is Building:
 		_wake_left_of(obj as Building)
@@ -332,6 +341,45 @@ func _sort_into_row(obj : GridObject) -> void:
 		if node != null and node != obj and node.position.y == obj.position.y:
 			move_child(obj, node.get_index())
 			return
+
+## True when `cell` has a road.
+func has_road(cell : Cell) -> bool:
+	return _roads.has(_coords_of.get(cell, Vector2i(-1, -1)))
+
+## True when a road may go on `cell`: nothing stands on it. Land kept for a barn's farms is fine; a building placed later takes the road away.
+func can_have_road(cell : Cell) -> bool:
+	return cell.occupant == null and _coords_of.has(cell)
+
+## Lays a road on `cell`. Returns false when it has one already or cannot have one.
+func add_road(cell : Cell) -> bool:
+	if has_road(cell) or not can_have_road(cell):
+		return false
+	_roads[_coords_of[cell]] = true
+	_redraw_roads()
+	return true
+
+## Takes the road off `cell`. Returns false when it had none.
+func remove_road(cell : Cell) -> bool:
+	if not _roads.erase(_coords_of.get(cell, Vector2i(-1, -1))):
+		return false
+	_redraw_roads()
+	return true
+
+## The coords of every road, for saving.
+func road_coords() -> Array[Vector2i]:
+	var coords : Array[Vector2i] = []
+	coords.assign(_roads.keys())
+	return coords
+
+## Puts back a saved road, if its cell exists and nothing stands on it.
+func restore_road(coords : Vector2i) -> void:
+	var cell := _cell_or_null(coords)
+	if cell != null:
+		add_road(cell)
+
+func _redraw_roads() -> void:
+	if _road_layer != null:
+		_road_layer.queue_redraw()
 
 func remove(obj : GridObject) -> void:
 	lift(obj)
@@ -600,7 +648,7 @@ func _spawn(s : Spawnable, blocked := {}) -> Standing:
 	for i in range(SPAWN_ATTEMPTS):
 		var coords : Vector2i = _spots[_rng.randi_range(0, _spots.size() - 1)]
 		var cells := _free_cells(coords, s.footprint)
-		if cells.is_empty() or cells.any(func(c : Cell) -> bool: return blocked.has(c) or _keep_clear.has(c) or c.kept_for != null):
+		if cells.is_empty() or cells.any(func(c : Cell) -> bool: return blocked.has(c) or _keep_clear.has(c) or c.kept_for != null or _roads.has(_coords_of[c])):
 			continue
 		var weight := _spawn_weight(s, coords) * _building_factor(s, coords, building_coords)
 		if _rng.randf() * s.max_weight >= weight:

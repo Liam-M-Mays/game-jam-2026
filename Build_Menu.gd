@@ -36,6 +36,7 @@ var build_system: BuildSystem
 var _templates := {}
 var _ordered_buildings: Array[PackedScene] = []
 var _upgrade_button: Button
+var _road_button: Button
 var _upgrade_icon_level := 0
 var _tooltip: PanelContainer
 var _tooltip_label: RichTextLabel
@@ -62,6 +63,8 @@ func _ready() -> void:
 		button.icon = _templates[scene].icon()
 		button.pressed.connect(_on_building_pressed.bind(scene))
 		building_list.add_child(button)
+	_road_button = _make_road_button()
+	building_list.add_child(_road_button)
 	_make_tooltip()
 	Inventory.changed.connect(_refresh)
 	JobSystem.changed.connect(_refresh)
@@ -150,6 +153,28 @@ func _make_button() -> Button:
 	return button
 
 
+## The Road entry. It is not a building: roads are free, always unlocked, and laid by dragging.
+func _make_road_button() -> Button:
+	var button := _make_button()
+	button.text = "Road   Free"
+	var icon := AtlasTexture.new()
+	icon.atlas = RoadLayer.TEXTURE
+	icon.region = Rect2(0, 1, 17, 3)
+	button.icon = icon
+	for color_name in LOCKED_ICON_COLORS:
+		button.add_theme_color_override(color_name, RoadLayer.COLOR)
+	button.pressed.connect(_on_road_pressed)
+	return button
+
+
+func _on_road_pressed() -> void:
+	if not build_system:
+		push_warning("BuildMenu has no BuildSystem assigned")
+		return
+	close()
+	build_system.start_roads()
+
+
 func _make_tooltip() -> void:
 	_tooltip = PanelContainer.new()
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -171,6 +196,8 @@ func _make_tooltip() -> void:
 func _tooltip_text(button: Button) -> String:
 	if button == _upgrade_button:
 		return _upgrade_tooltip_text()
+	if button == _road_button:
+		return "\n".join([_tooltip_title("Road"), "A dirt path, just for looks. Drag to lay it; start on a road to take it off.", "Total cost: Free"])
 	var scene: PackedScene = button.get_meta("scene")
 	var building: Building = _templates[scene]
 	var building_name := display_name(scene)

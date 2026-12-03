@@ -148,6 +148,7 @@ flowchart TD
     back["Back: y-sorted container"]
     grid["Grid (grid.gd)"]
     cells["2,091 cells: plain data, no node"]
+    roadLayer["RoadLayer: draws the roads in one node, under the lit cells (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
     objects["Buildings, and the trees, rocks and bushes that are hovered, hit, chosen or growing"]
@@ -171,6 +172,7 @@ flowchart TD
     back --> grid
     back --> buildSystem
     grid --> cells
+    grid --> roadLayer
     grid --> cellLayer
     grid --> rows
     grid --> objects
@@ -342,7 +344,7 @@ stateDiagram-v2
 
 ## Class diagrams
 
-Three diagrams cover 64 of the 70 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
+Three diagrams cover 65 of the 71 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
 
 How to read them:
 
@@ -382,6 +384,9 @@ classDiagram
         +add_drop(scene, at): ResourceDrop
         +wake(item): Harvestable
         +nearest_standing(at, accept): Standing
+        +has_road(cell) / can_have_road(cell)
+        +add_road(cell) / remove_road(cell)
+        +road_coords() / restore_road(coords)
     }
     class AreaIndex {
         +add(item, at) / remove(item, at) / move(item, from, to)
@@ -408,6 +413,9 @@ classDiagram
     class CellLayer {
         +set_lit(cell, color)
     }
+    class RoadLayer {
+        +TEXTURE, COLOR
+    }
     class GridObject {
         +area: Area2D
         +footprint, footprint_depth: int
@@ -430,6 +438,7 @@ classDiagram
         +start_build(scene)
         +end_build()
         +start_move(building)
+        +start_roads()
         +is_building(): bool
     }
     class ResourceDrop {
@@ -628,6 +637,7 @@ classDiagram
     Standing ..> StandingRow : drawn by, while still
     Standing ..> Harvestable : node, while awake
     Cell ..> CellLayer : lit by
+    Grid ..> RoadLayer : roads by coords, drawn by
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -875,6 +885,7 @@ classDiagram
         +open() / close()
         +unlocked_names(level)
         +display_name(scene) static
+        +Road entry: BuildSystem.start_roads()
     }
     class WorkerPanel {
         +GROUP: worker_panel

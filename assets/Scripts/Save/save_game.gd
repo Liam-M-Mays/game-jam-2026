@@ -155,6 +155,7 @@ func _gather(grid: Grid) -> Dictionary:
 		"speed": GameState.speed_index(),
 		"tips": GameState.tips_shown(),
 		"standing": [],
+		"roads": grid.road_coords(),
 		"buildings": [],
 		"meeples": [],
 		"drops": [],
@@ -301,6 +302,8 @@ func restore_world(grid: Grid) -> void:
 	_restoring = true
 	for entry in data.get("standing", []):
 		_restore_standing(grid, entry)
+	for coords in data.get("roads", []):
+		grid.restore_road(coords)
 	var buildings: Array = []
 	for entry in data.get("buildings", []):
 		buildings.append(_restore_building(grid, entry, buildings))

@@ -26,6 +26,12 @@ const NEAR_COLOR := Color(Cell.HIGHLIGHT_COLOR, 0.5)
 const FITS_COLOR := Color(0.45, 1.0, 0.45, 0.9)
 const BLOCKED_COLOR := Color(1.0, 0.3, 0.25, 0.9)
 const PAUSE_CLICK_MAX_DRAG := 6.0
+## The cell under the mouse while laying roads: green where a road can go, red where it cannot, orange where one comes off.
+const ROAD_ERASE_COLOR := Color(1.0, 0.7, 0.3, 0.9)
+## How far apart, in the grid's units, a road drag is followed, so a fast drag leaves no gaps. Under half a cell's height.
+const ROAD_STEP := 20.0
+
+enum Stroke { NONE, PAINT, ERASE }
 
 @export var grid : Grid
 
@@ -36,6 +42,14 @@ var _right_press_at := Vector2.ZERO
 var _tooltip := ConstructionTooltip.new()
 ## The building the player is moving. It stands where it is until a click picks the new spot.
 var _moving : Building = null
+## True while the build menu's Road entry is on.
+var _laying_roads := false
+## What the drag under way does: lay roads or take them off. It is decided by the cell it starts on.
+var _stroke := Stroke.NONE
+## Where the drag was last followed to, in world space.
+var _stroke_at := Vector2.ZERO
+var _stroke_cell : Cell = null
+var _stroke_changed := false
 
 func _ready() -> void:
 	add_to_group(GROUP)
@@ -62,7 +76,15 @@ func end_build() -> void:
 	build_ended.emit()
 
 func is_building() -> bool:
-	return _preview != null
+	return _preview != null or _laying_roads
+
+## The build menu's Road entry. Roads are free and only for looks. A drag that starts on grass lays them, one that starts
+## on a road takes them off. It stays on until Esc, a right click or the build button.
+func start_roads() -> void:
+	_clear_preview()
+	_scene = null
+	_laying_roads = true
+	build_started.emit(null)
 
 ## The panel's Move button. Starts the same placing as a new building, with the same rules but free.
 ## A click puts a site there that builders build from the old building as they take it down.
@@ -86,6 +108,9 @@ func _input(event : InputEvent) -> void:
 func _unhandled_input(event : InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		_on_right_button(event)
+	elif _laying_roads and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_on_road_button(event.pressed)
+		get_viewport().set_input_as_handled()
 	elif is_building() and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_try_place()
 		get_viewport().set_input_as_handled()
@@ -94,7 +119,7 @@ func _on_right_button(event : InputEventMouseButton) -> void:
 	if event.pressed:
 		_right_press_at = event.position
 	elif event.position.distance_to(_right_press_at) <= PAUSE_CLICK_MAX_DRAG:
-		if _moving != null:
+		if _moving != null or _laying_roads:
 			end_build()
 			return
 		var site := ConstructionTooltip.site_under_mouse(get_tree())
@@ -102,6 +127,9 @@ func _on_right_button(event : InputEventMouseButton) -> void:
 			site.toggle_paused()
 
 func _process(_delta : float) -> void:
+	if _laying_roads:
+		_update_roads()
+		return
 	if not is_building():
 		return
 	var mouse := get_global_mouse_position()
@@ -212,9 +240,82 @@ func _try_place() -> void:
 	if next != null:
 		start_build(next)
 
+## With the Hold style a drag lays roads while the button is down. With Toggle one click starts it and the next stops it.
+func _on_road_button(pressed : bool) -> void:
+	if pressed and _stroke == Stroke.NONE:
+		_start_stroke()
+	elif _stroke != Stroke.NONE and pressed == Settings.toggle_actions():
+		_end_stroke()
+
+func _start_stroke() -> void:
+	var mouse := get_global_mouse_position()
+	var cell := grid.cell_at(mouse)
+	if cell == null:
+		return
+	_stroke = Stroke.ERASE if grid.has_road(cell) else Stroke.PAINT
+	_stroke_at = mouse
+	_stroke_cell = null
+	_stroke_changed = false
+	_road_on(cell)
+
+func _end_stroke() -> void:
+	if _stroke_changed:
+		VillageAudio.play(&"hammer", get_global_mouse_position())
+	_stroke = Stroke.NONE
+	_stroke_cell = null
+
+func _update_roads() -> void:
+	var mouse := get_global_mouse_position()
+	if _stroke != Stroke.NONE:
+		_follow_stroke(mouse)
+	_tooltip.note = _road_note()
+	var cell := grid.cell_at(mouse)
+	var lights : Dictionary[Cell, Color] = {}
+	if cell != null:
+		lights[cell] = _road_light(cell)
+	_show_lights(lights)
+
+## Lays or takes off roads on every cell the mouse crossed since the last frame.
+func _follow_stroke(mouse : Vector2) -> void:
+	var from := grid.to_local(_stroke_at)
+	var to := grid.to_local(mouse)
+	var steps := ceili(from.distance_to(to) / ROAD_STEP)
+	for i in range(1, steps + 1):
+		var cell := grid.cell_at(grid.to_global(from.lerp(to, float(i) / steps)))
+		if cell != null and cell != _stroke_cell:
+			_road_on(cell)
+	_stroke_at = mouse
+
+## Lays or takes off the road on `cell`. A road laid from a cell that touches it only on the slant also gets the
+## cell between them, because roads join only left, right, up and down.
+func _road_on(cell : Cell) -> void:
+	if _stroke == Stroke.PAINT and _stroke_cell != null:
+		var step := grid.coords_of(cell) - grid.coords_of(_stroke_cell)
+		if absi(step.x) == 1 and absi(step.y) == 1:
+			var between := grid.cell_at_coords(grid.coords_of(_stroke_cell) + Vector2i(step.x, 0))
+			if between == null or not grid.can_have_road(between):
+				between = grid.cell_at_coords(grid.coords_of(_stroke_cell) + Vector2i(0, step.y))
+			if between != null and grid.add_road(between):
+				_stroke_changed = true
+	var changed := grid.add_road(cell) if _stroke == Stroke.PAINT else grid.remove_road(cell)
+	_stroke_changed = _stroke_changed or changed
+	_stroke_cell = cell
+
+func _road_light(cell : Cell) -> Color:
+	if _stroke == Stroke.ERASE or (_stroke == Stroke.NONE and grid.has_road(cell)):
+		return ROAD_ERASE_COLOR
+	return FITS_COLOR if grid.has_road(cell) or grid.can_have_road(cell) else BLOCKED_COLOR
+
+func _road_note() -> String:
+	var how := "Click to start and click again to stop" if Settings.toggle_actions() else "Hold and drag"
+	return "\n".join(["[b]Roads[/b]", "Free", "%s to lay a road. Start on a road to take roads off." % how, "Esc or right-click to stop"])
+
 func _clear_preview() -> void:
 	_show_lights({})
 	_tooltip.note = ""
+	_laying_roads = false
+	_stroke = Stroke.NONE
+	_stroke_cell = null
 	if is_instance_valid(_moving):
 		_moving.set_selected(false)
 	_moving = null
