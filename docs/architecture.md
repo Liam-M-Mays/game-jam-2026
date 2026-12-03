@@ -20,6 +20,7 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [Meeple job lifecycle](#meeple-job-lifecycle)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
+- [Editor tools](#editor-tools)
 - [Class diagrams](#class-diagrams)
 
 ## The three layers
@@ -339,6 +340,24 @@ stateDiagram-v2
     GameOver --> [*]: Quit
     SettingsScreen --> [*]: Quit game
 ```
+
+## Editor tools
+
+Editor plugins live in `addons/`, the folder Godot loads them from. They run only in the editor, never in the game.
+
+The building table (`addons/building_table/`, #33) is the Buildings tab in the bottom panel. It reads every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away.
+
+```mermaid
+flowchart LR
+    Plugin[plugin.gd<br/>adds the tab] --> Table[building_table.gd<br/>the two tables and the New building dialog]
+    Table --> Facts[building_facts.gd<br/>numbers and warnings of one scene]
+    Table --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
+    Facts -. reads .-> Scenes[(assets/Scenes/Buildings/*.tscn)]
+    Table -. saves .-> Scenes
+    Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
+```
+
+The editor does not run the game's building scripts, so `building_facts.gd` works out stages, costs, capacity and Town Hall levels from the scene's properties. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `last_stage()`, `costs`, `capacity()` and `max_level()`.
 
 ## Class diagrams
 

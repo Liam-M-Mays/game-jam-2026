@@ -32,7 +32,7 @@ def kind_of(path):
     if path.endswith(".gd"):
         if name.startswith("test_") or "/tests/" in path or "/test_runner/" in path:
             return "Test scripts"
-        if path.startswith(("game/dev/", "assets/Scripts/Dev/")):
+        if path.startswith(("game/dev/", "assets/Scripts/Dev/", "addons/")):
             return "Dev tool and demo scripts"
         return "Game scripts"
     if path.endswith((".gdshader", ".gdshaderinc")):
