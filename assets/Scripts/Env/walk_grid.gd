@@ -79,6 +79,8 @@ var _road_buckets : Dictionary[Vector2i, Array] = {}
 ## Which roads are joined, by cell. Made again, when asked for, after a road comes or goes.
 var _road_groups : Dictionary[Vector2i, int] = {}
 var _road_groups_dirty := true
+## Goes up by one whenever a base or a road comes or goes, so the dev tools know to draw the walk map again.
+var changes := 0
 
 ## Makes the fine cells of a world whose grid cells are at `cells`, on a grid `grid_size` cells wide
 ## whose cells are drawn at `cell_scale`.
@@ -223,6 +225,20 @@ func set_road(coords : Vector2i, on : bool) -> void:
 		if _road_buckets[bucket].is_empty():
 			_road_buckets.erase(bucket)
 	_road_groups_dirty = true
+	changes += 1
+
+## The fine cells as three layers of one byte each, for the dev tools' walk map: `solid` (1 on a base
+## or off the world), `off` (1 off the world) and `road`, each `size` cells across and down, in rows.
+## `rect` is the area they cover, in Grid's space. Do not change the layers.
+func map_layers() -> Dictionary:
+	var corner := (ORIGIN + Vector2(_i0, _j0) * STEP) * _scale
+	return {
+		"size": Vector2i(_w, _h),
+		"rect": Rect2(corner, Vector2(_w, _h) * STEP * _scale),
+		"solid": _solid,
+		"off": _off,
+		"road": _road,
+	}
 
 ## True when a meeple may stand at `at`, in Grid's space.
 func is_free(at : Vector2) -> bool:
@@ -627,6 +643,7 @@ func _base_ids(obj : GridObject) -> Rect2i:
 	return _box_ids(Rect2(obj.cells[0].position / _scale + base.position, base.size).intersection(allowed))
 
 func _set_solid(ids : Rect2i, on : bool) -> void:
+	changes += 1
 	_astar.fill_solid_region(ids, on)
 	for j in range(ids.position.y, ids.end.y):
 		for i in range(ids.position.x, ids.end.x):

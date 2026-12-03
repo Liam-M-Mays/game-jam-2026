@@ -1,0 +1,105 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/path_tools.gd" id="1_tools"]
+[ext_resource type="Shader" path="res://assets/Shaders/walk_map.gdshader" id="2_map"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_map"]
+shader = ExtResource("2_map")
+
+[node name="PathTools" type="Node2D" node_paths=PackedStringArray("panel", "walk_map_box", "routes_box", "pick_box", "stats_box", "spawn_button", "stats_label", "meeple_label", "readout", "menu", "walk_map")]
+process_mode = 3
+z_index = 100
+script = ExtResource("1_tools")
+panel = NodePath("Menu/Panel")
+walk_map_box = NodePath("Menu/Panel/Box/WalkMap")
+routes_box = NodePath("Menu/Panel/Box/Routes")
+pick_box = NodePath("Menu/Panel/Box/Pick")
+stats_box = NodePath("Menu/Panel/Box/Stats")
+spawn_button = NodePath("Menu/Panel/Box/Spawn")
+stats_label = NodePath("Menu/Readout/Box/StatsLabel")
+meeple_label = NodePath("Menu/Readout/Box/MeepleLabel")
+readout = NodePath("Menu/Readout")
+menu = NodePath("Menu")
+walk_map = NodePath("WalkMap")
+
+[node name="WalkMap" type="Sprite2D" parent="."]
+show_behind_parent = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_map")
+centered = false
+
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Panel" type="PanelContainer" parent="Menu"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -476.0
+offset_top = 140.0
+offset_right = -16.0
+offset_bottom = 180.0
+grow_horizontal = 0
+
+[node name="Box" type="VBoxContainer" parent="Menu/Panel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Menu/Panel/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Dev tools (` key)"
+
+[node name="WalkMap" type="CheckBox" parent="Menu/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Walk map"
+
+[node name="Routes" type="CheckBox" parent="Menu/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "All routes"
+
+[node name="Legend" type="Label" parent="Menu/Panel/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "white: straight   blue: route   orange: road   red dot: holding"
+autowrap_mode = 3
+
+[node name="Pick" type="CheckBox" parent="Menu/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Click a meeple"
+
+[node name="Stats" type="CheckBox" parent="Menu/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Stats"
+
+[node name="Spawn" type="Button" parent="Menu/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Spawn 500 meeples (M)"
+
+[node name="Readout" type="PanelContainer" parent="Menu"]
+offset_left = 24.0
+offset_top = 140.0
+offset_right = 504.0
+offset_bottom = 180.0
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Menu/Readout"]
+layout_mode = 2
+
+[node name="StatsLabel" type="Label" parent="Menu/Readout/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="MeepleLabel" type="Label" parent="Menu/Readout/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
