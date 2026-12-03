@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cpy6mtl1xpjh8"]
 
-[ext_resource type="Texture2D" uid="uid://dfv2bp6ysarbr" path="res://ART/new_hut_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://dfv2bp6ysarbr" path="res://assets/Art/Buildings/new_hut_build.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://calo5niqysa1e" path="res://assets/Scripts/Buildings/hut.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 

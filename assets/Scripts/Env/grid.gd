@@ -8,6 +8,8 @@ const DEV_SPAWN_COUNT := 500
 const NEIGHBOURS : Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1),
 ]
+## The two cells that touch a cell only at a corner, on the skewed grid. Not neighbours: nothing walks or grows across them.
+const CORNERS : Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, -1)]
 const CELL_OUTLINE : Array[Vector2] = [
 	Vector2(4, 2), Vector2(4, 1), Vector2(1, -2), Vector2(-5, -2), Vector2(-5, -1), Vector2(-2, 2),
 ]
@@ -269,11 +271,11 @@ func cells_under(world_pos : Vector2, width := 1, depth := 1) -> Array[Cell]:
 				found.append(cell)
 	return found
 
-## The cells that touch `group` on any side, not counting the cells of `group` itself.
+## The cells that touch `group` on any side or corner, not counting the cells of `group` itself.
 func cells_next_to(group : Array[Cell]) -> Array[Cell]:
 	var found : Array[Cell] = []
 	for cell in group:
-		for offset in NEIGHBOURS:
+		for offset in NEIGHBOURS + CORNERS:
 			var near := _cell_or_null(_coords_of[cell] + offset)
 			if near != null and not group.has(near) and not found.has(near):
 				found.append(near)

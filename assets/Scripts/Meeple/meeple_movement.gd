@@ -292,7 +292,9 @@ func _wander(delta : float) -> void:
 	if _wander_pause > 0:
 		return
 	_wander_pause = randf_range(_look.wander_pause_min, _look.wander_pause_max)
-	if not is_instance_valid(_wander_building) or randf() < _look.building_hop_chance:
+	if workplace != null:
+		_wander_building = _work_area_building()
+	elif not is_instance_valid(_wander_building) or randf() < _look.building_hop_chance:
 		_wander_building = _pick_building()
 	if _wander_building != null:
 		var spot = _spot_near(_wander_building)
@@ -328,6 +330,14 @@ func _clear_path(to : Vector2) -> bool:
 		if cell != null and cell.occupant is Building:
 			return false
 	return true
+
+## The building a worker with nothing to do stays near: its workplace, or for a barn, the barn or one of its farms and silos.
+func _work_area_building() -> Building:
+	if workplace is Barn and randf() < 0.5:
+		var plots := (workplace as Barn).plots.filter(func(p : BarnPlot) -> bool: return is_instance_valid(p))
+		if not plots.is_empty():
+			return plots.pick_random()
+	return workplace
 
 func _nearest_building() -> Building:
 	var best : Building = null

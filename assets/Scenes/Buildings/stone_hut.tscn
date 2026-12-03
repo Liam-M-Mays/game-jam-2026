@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c3vxocormspf5"]
 
-[ext_resource type="Texture2D" uid="uid://djlmtrw6c24r" path="res://ART/new_big_ol_hut_diddy.png" id="1_dcq31"]
+[ext_resource type="Texture2D" uid="uid://djlmtrw6c24r" path="res://assets/Art/Buildings/new_big_ol_hut_diddy.png" id="1_dcq31"]
 [ext_resource type="Script" uid="uid://cw4yg66jnal8d" path="res://assets/Scripts/Buildings/stone_hut.gd" id="2_7tv1p"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 

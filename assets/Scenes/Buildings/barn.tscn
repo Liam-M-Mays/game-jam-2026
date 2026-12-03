@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ctvpxvvq7sjvm"]
 
-[ext_resource type="Texture2D" uid="uid://bycvjokbbgjy4" path="res://ART/barn_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://bycvjokbbgjy4" path="res://assets/Art/Buildings/barn_build.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://c5be5uborrvaj" path="res://assets/Scripts/Buildings/barn.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 [ext_resource type="PackedScene" uid="uid://mv7buf160tw2" path="res://assets/Scenes/Buildings/farm.tscn" id="4_farm"]

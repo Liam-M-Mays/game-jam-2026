@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://hhr2wobg0jmh"]
 
-[ext_resource type="Texture2D" uid="uid://trsngvo3l5gf" path="res://ART/Silo_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://trsngvo3l5gf" path="res://assets/Art/Buildings/Silo_build.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://bpst2lh3o3ram" path="res://assets/Scripts/Buildings/silo.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 
