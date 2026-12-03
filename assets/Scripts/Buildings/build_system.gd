@@ -119,7 +119,8 @@ func _on_right_button(event : InputEventMouseButton) -> void:
 	if event.pressed:
 		_right_press_at = event.position
 	elif event.position.distance_to(_right_press_at) <= PAUSE_CLICK_MAX_DRAG:
-		if _moving != null or _laying_roads:
+		# With the Toggle style a right click also starts and stops panning, so it does not end road laying.
+		if _moving != null or (_laying_roads and not Settings.toggle_actions()):
 			end_build()
 			return
 		var site := ConstructionTooltip.site_under_mouse(get_tree())
@@ -266,6 +267,9 @@ func _end_stroke() -> void:
 
 func _update_roads() -> void:
 	var mouse := get_global_mouse_position()
+	# A Hold drag whose release was lost, to a pause or another window, ends when the button is up.
+	if _stroke != Stroke.NONE and not Settings.toggle_actions() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_end_stroke()
 	if _stroke != Stroke.NONE:
 		_follow_stroke(mouse)
 	_tooltip.note = _road_note()
@@ -306,9 +310,15 @@ func _road_light(cell : Cell) -> Color:
 		return ROAD_ERASE_COLOR
 	return FITS_COLOR if grid.has_road(cell) or grid.can_have_road(cell) else BLOCKED_COLOR
 
+## How to lay roads with the player's Hold or Toggle setting. The build menu's Road tooltip says the same.
+static func road_how() -> String:
+	if Settings.toggle_actions():
+		return "Click to start a road and click again to end it. Start on a road to take roads off."
+	return "Hold and drag to lay a road. Start on a road to take roads off."
+
 func _road_note() -> String:
-	var how := "Click to start and click again to stop" if Settings.toggle_actions() else "Hold and drag"
-	return "\n".join(["[b]Roads[/b]", "Free", "%s to lay a road. Start on a road to take roads off." % how, "Esc or right-click to stop"])
+	var stop := "Esc to stop" if Settings.toggle_actions() else "Esc or right-click to stop"
+	return "\n".join(["[b]Roads[/b]", "Free", road_how(), stop])
 
 func _clear_preview() -> void:
 	_show_lights({})

@@ -197,7 +197,7 @@ func _tooltip_text(button: Button) -> String:
 	if button == _upgrade_button:
 		return _upgrade_tooltip_text()
 	if button == _road_button:
-		return "\n".join([_tooltip_title("Road"), "A dirt path, just for looks. Drag to lay it; start on a road to take it off.", "Total cost: Free"])
+		return "\n".join([_tooltip_title("Road"), "A dirt path, just for looks.", BuildSystem.road_how(), "Total cost: Free"])
 	var scene: PackedScene = button.get_meta("scene")
 	var building: Building = _templates[scene]
 	var building_name := display_name(scene)
