@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## Saves a change to a building scene, or to the build menu, from the editor.
+## Saves a change to a scene (a building, a tree or a drop), or to the build menu, from the editor.
 
 const Files := preload("res://addons/building_table/building_files.gd")
 
