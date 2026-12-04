@@ -86,6 +86,14 @@ func restore_mark(_clearing : bool) -> void:
 func is_clearing() -> bool:
 	return true
 
+## Takes it off the grid at once, with no drops. A job on it ends. Land kept for a building stays kept,
+## so a building waiting for this land goes ahead. The dev tools' clear brush uses this.
+func remove_now() -> void:
+	if _job != null:
+		JobSystem.cancel(_job)
+		_set_job(null)
+	grid.remove(self)
+
 func can_harvest() -> bool:
 	return standing.wobbles < wobbles_to_break
 

@@ -15,7 +15,8 @@ func start(worker : Meeple) -> void:
 	worker.move_to(target.global_position, target.cells)
 
 func update(worker : Meeple, delta : float) -> bool:
-	if not is_instance_valid(target):
+	# Queued for deletion: the dev tools' clear brush took it away this frame.
+	if not is_instance_valid(target) or target.is_queued_for_deletion():
 		abort(worker)
 		return true
 	if not worker.has_arrived():

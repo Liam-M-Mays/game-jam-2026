@@ -634,6 +634,24 @@ func _finish_construction() -> void:
 	Inventory.changed.disconnect(_request_hauls)
 	complete()
 
+## Finishes it at once, as if every stage had been paid for, and calls back the builders bringing it drops.
+## A moved building's old one goes at once too. The dev tools use this. Returns false when it is not being built.
+func finish_now() -> bool:
+	if not _constructing:
+		return false
+	# Not building for a moment, so the hauls given back below do not make it ask again.
+	_constructing = false
+	JobSystem.recall_hauls(self)
+	_drop_queued_hauls()
+	var old := moved_from()
+	if old != null:
+		old._left.clear()
+		old._show_left()
+	_constructing = true
+	_built = last_stage()
+	_finish_construction()
+	return true
+
 ## Asks for what it needs now. SaveGame calls this once a save is loaded, oldest site first.
 func request_hauls() -> void:
 	_request_hauls()
