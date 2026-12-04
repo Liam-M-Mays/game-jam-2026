@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/spawn_tools.gd" id="1_spawn"]
+
+[node name="SpawnTools" type="Node2D" node_paths=PackedStringArray("page", "thing_list", "amount_box", "place_button", "radius_box", "meeples_box", "clear_button")]
+script = ExtResource("1_spawn")
+title = "Spawn"
+page = NodePath("Page")
+thing_list = NodePath("Page/Place/Thing")
+amount_box = NodePath("Page/Place/Amount")
+place_button = NodePath("Page/PlaceButton")
+radius_box = NodePath("Page/Size")
+meeples_box = NodePath("Page/Meeples")
+clear_button = NodePath("Page/ClearButton")
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="PlaceTitle" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Place"
+
+[node name="Place" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="Thing" type="OptionButton" parent="Page/Place"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "What to put in the world."
+focus_mode = 0
+
+[node name="Amount" type="SpinBox" parent="Page/Place"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+tooltip_text = "How many each click puts down."
+min_value = 1.0
+max_value = 1000.0
+value = 10.0
+rounded = true
+
+[node name="PlaceButton" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Then left click the ground to put them there, as often as you like. Esc or a right click stops."
+focus_mode = 0
+toggle_mode = true
+text = "Place with the mouse"
+
+[node name="Sep" type="HSeparator" parent="Page"]
+layout_mode = 2
+
+[node name="ClearTitle" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Clear brush"
+
+[node name="Size" type="SpinBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "How wide the brush is, in cells."
+min_value = 1.0
+max_value = 30.0
+value = 3.0
+rounded = true
+prefix = "Size"
+suffix = "cells"
+
+[node name="Meeples" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "The brush takes meeples too. They fall over as if they died."
+focus_mode = 0
+text = "Also remove meeples"
+
+[node name="ClearButton" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Then left click or drag over the ground to take away trees, rocks, bushes and loose drops. Esc or a right click stops."
+focus_mode = 0
+toggle_mode = true
+text = "Clear with the mouse"

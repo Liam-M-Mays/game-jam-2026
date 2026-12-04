@@ -1,19 +1,14 @@
-extends Node2D
+extends DevTool
 class_name PathTools
-## Dev tools for how meeples find their way, in debug builds only. An exported game frees them at once.
+## The Paths tab of the dev menu: how meeples find their way.
 ##
-## The ` key (left of 1) opens a panel with four views. Each view, and its text, stays on while the panel is closed.
-## The panel hides while the game is paused, so it never covers the pause menu.
+## Four views. Each view, and its text, stays on while the menu is closed.
 ## - Walk map: tints the fine cells of WalkGrid. Red on a building's base, brown on a road, dark off the world.
 ## - All routes: draws the way ahead of every meeple on screen. See Meeple.add_way_lines.
 ## - Click a meeple: a left click on a meeple shows its way, its target and what it is doing.
 ## - Stats: the route queue and the time Grid spends on routes.
-## M, or the panel's button, adds SPAWN_COUNT meeples at the Town Hall.
-##
-## It sits under Grid in grid.tscn, so it draws in Grid's space over everything on the grid.
+## M, or the tab's button, adds SPAWN_COUNT meeples at the Town Hall.
 
-## The key left of 1: ` on most keyboards, § on a European Mac. Not F3: on a Mac that key shows Mission Control.
-const MENU_KEYS : Array[Key] = [KEY_QUOTELEFT, KEY_SECTION]
 const SPAWN_KEY := KEY_M
 const SPAWN_COUNT := 500
 ## How near the mouse a meeple's body must be to be picked, in screen pixels.
@@ -21,7 +16,6 @@ const PICK_RADIUS := 16.0
 ## How often the stats are worked out, in seconds.
 const STATS_INTERVAL := 0.5
 
-@export var panel : Control
 @export var walk_map_box : CheckBox
 @export var routes_box : CheckBox
 @export var pick_box : CheckBox
@@ -29,10 +23,10 @@ const STATS_INTERVAL := 0.5
 @export var spawn_button : Button
 @export var stats_label : Label
 @export var meeple_label : Label
-## Holds the stats and the picked meeple's text, apart from the panel, so they stay while it is closed.
+## Holds the stats and the picked meeple's text, apart from the menu, so they stay while it is closed.
 @export var readout : Control
-## The CanvasLayer of the panel and the readout.
-@export var menu : CanvasLayer
+## The CanvasLayer of the readout.
+@export var readout_layer : CanvasLayer
 ## Draws the walk map, with walk_map.gdshader. Behind the routes.
 @export var walk_map : Sprite2D
 
@@ -50,7 +44,6 @@ const STATS_INTERVAL := 0.5
 @export var held_color := Color(1.0, 0.2, 0.2, 1.0)
 @export var target_color := Color(1.0, 1.0, 0.3, 1.0)
 
-var _grid : Grid
 var _picked : Meeple = null
 var _map_changes := -1
 var _solid_texture : ImageTexture
@@ -62,14 +55,6 @@ var _last_found := 0
 var _last_usec := 0
 
 func _ready() -> void:
-	if not OS.is_debug_build():
-		hide()
-		set_process(false)
-		set_process_unhandled_input(false)
-		queue_free()
-		return
-	_grid = get_parent() as Grid
-	panel.hide()
 	walk_map.hide()
 	walk_map_box.toggled.connect(func(on : bool) -> void: walk_map.visible = on)
 	routes_box.toggled.connect(func(_on : bool) -> void: queue_redraw())
@@ -83,32 +68,35 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_pick(null)
 
+func add_commands(console : DevConsole) -> void:
+	console.add_command("walkmap", "walkmap [on/off]", "Shows where meeples can walk: red is a building, brown a road.", switch_command.bind(walk_map_box))
+	console.add_command("routes", "routes [on/off]", "Draws the way ahead of every meeple on screen.", switch_command.bind(routes_box))
+	console.add_command("pick", "pick [on/off]", "Lets a click on a meeple show its way and what it is doing.", switch_command.bind(pick_box))
+	console.add_command("stats", "stats [on/off]", "Shows the FPS, the meeples and the route numbers.", switch_command.bind(stats_box))
+	console.add_command("meeples", "meeples [count]", "Adds meeples at the Town Hall, 500 when no count is given.", _spawn_command)
+
 func _unhandled_input(event : InputEvent) -> void:
-	if get_tree().paused:
-		return
 	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo:
-		if key.physical_keycode in MENU_KEYS:
-			panel.visible = not panel.visible
-			get_viewport().set_input_as_handled()
-		elif key.physical_keycode == SPAWN_KEY:
-			_spawn()
-			get_viewport().set_input_as_handled()
-		return
-	var click := event as InputEventMouseButton
-	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or not pick_box.button_pressed:
-		return
-	var placing := get_tree().get_first_node_in_group(BuildSystem.GROUP) as BuildSystem
-	if placing != null and placing.is_building():
-		return
-	var meeple := _meeple_at(get_global_transform_with_canvas().affine_inverse() * click.position)
-	if meeple != null:
-		_pick(meeple)
+	if key != null and key.pressed and not key.echo and key.physical_keycode == SPAWN_KEY and not get_tree().paused:
+		_spawn()
 		get_viewport().set_input_as_handled()
 
+func world_input(event : InputEvent, at : Vector2) -> bool:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or not pick_box.button_pressed:
+		return false
+	var placing := get_tree().get_first_node_in_group(BuildSystem.GROUP) as BuildSystem
+	if placing != null and placing.is_building():
+		return false
+	var meeple := _meeple_at(at)
+	if meeple == null:
+		return false
+	_pick(meeple)
+	return true
+
 func _process(_delta : float) -> void:
-	# PathTools runs while the game is paused only to hide the menu then.
-	menu.visible = not get_tree().paused
+	# The dev menu runs while the game is paused only to hide its menus then.
+	readout_layer.visible = not get_tree().paused
 	if get_tree().paused:
 		return
 	if walk_map.visible:
@@ -130,7 +118,7 @@ func _draw() -> void:
 		var route := PackedVector2Array()
 		var road := PackedVector2Array()
 		var held := PackedVector2Array()
-		for meeple in _grid.meeples():
+		for meeple in grid.meeples():
 			if meeple.way_box.intersects(view):
 				meeple.add_way_lines(straight, route, road, held)
 		_draw_lines(straight, straight_color, line_width * px)
@@ -165,7 +153,7 @@ func _view_rect() -> Rect2:
 
 ## Makes the walk map's textures again when a base or a road came or went since they were made.
 func _update_walk_map() -> void:
-	var walk := _grid.walk
+	var walk := grid.walk
 	if walk == null or walk.changes == _map_changes:
 		return
 	_map_changes = walk.changes
@@ -196,19 +184,19 @@ func _update_stats() -> void:
 	var seconds := (Time.get_ticks_usec() - _stats_started) / 1000000.0
 	if seconds < STATS_INTERVAL:
 		return
-	var found := _grid.paths_found - _last_found
-	var usec := _grid.path_usec - _last_usec
+	var found := grid.paths_found - _last_found
+	var usec := grid.path_usec - _last_usec
 	var lines : Array[String] = [
 		"FPS: %d" % Engine.get_frames_per_second(),
-		"Meeples: %d" % _grid.meeples().size(),
-		"Waiting for a route: %d" % _grid.path_queue_size(),
+		"Meeples: %d" % grid.meeples().size(),
+		"Waiting for a route: %d" % grid.path_queue_size(),
 		"Routes searched: %d a second" % roundi(found / seconds),
-		"Route time: %.2f ms a frame (budget %.1f)" % [usec / 1000.0 / maxi(_stats_frames, 1), _grid.path_budget_ms],
+		"Route time: %.2f ms a frame (budget %.1f)" % [usec / 1000.0 / maxi(_stats_frames, 1), grid.path_budget_ms],
 		"One route: %d µs on average" % (usec / found if found > 0 else 0),
 	]
 	stats_label.text = "\n".join(lines)
-	_last_found = _grid.paths_found
-	_last_usec = _grid.path_usec
+	_last_found = grid.paths_found
+	_last_usec = grid.path_usec
 	_stats_frames = 0
 	_stats_started = Time.get_ticks_usec()
 
@@ -219,16 +207,16 @@ func _update_meeple_label() -> void:
 		job_name = _picked.job.get_script().get_global_name()
 	lines.append("Job: %s" % job_name)
 	lines.append("Works at: %s" % (_picked.workplace.display_name() if is_instance_valid(_picked.workplace) else "nowhere, a builder"))
-	var place := _grid.path_queue_place(_picked)
+	var place := grid.path_queue_place(_picked)
 	if place >= 0:
-		lines.append("Place in the route queue: %d of %d" % [place + 1, _grid.path_queue_size()])
+		lines.append("Place in the route queue: %d of %d" % [place + 1, grid.path_queue_size()])
 	meeple_label.text = "\n".join(lines)
 
 ## The living meeple whose body is nearest `at`, in Grid's space, within PICK_RADIUS. Null when there is none.
 func _meeple_at(at : Vector2) -> Meeple:
 	var best : Meeple = null
 	var best_distance := PICK_RADIUS * _screen_pixel()
-	for meeple in _grid.meeples():
+	for meeple in grid.meeples():
 		var distance := meeple.centre().distance_to(at)
 		if distance < best_distance and not meeple.is_dead():
 			best = meeple
@@ -256,16 +244,28 @@ func _on_stats_toggled(on : bool) -> void:
 	stats_label.text = "Stats: measuring"
 	_stats_started = Time.get_ticks_usec()
 	_stats_frames = 0
-	_last_found = _grid.paths_found
-	_last_usec = _grid.path_usec
+	_last_found = grid.paths_found
+	_last_usec = grid.path_usec
 
 func _on_pick_toggled(on : bool) -> void:
 	if not on:
 		_pick(null)
 
-## Adds SPAWN_COUNT meeples at the Town Hall, for stress tests.
-func _spawn() -> void:
+## Adds `count` meeples at the Town Hall, for stress tests. Returns false when there is no Town Hall.
+func _spawn(count := SPAWN_COUNT) -> bool:
 	var hall := TownHall.find_town_hall()
-	if hall != null:
-		for i in range(SPAWN_COUNT):
-			hall.spawn_meeple()
+	if hall == null:
+		return false
+	for i in range(count):
+		hall.spawn_meeple()
+	return true
+
+func _spawn_command(args : PackedStringArray) -> String:
+	var count := SPAWN_COUNT
+	if not args.is_empty():
+		if not args[0].is_valid_int() or args[0].to_int() < 1:
+			return DevConsole.ERROR + "the count must be a whole number above 0, like: meeples 200"
+		count = args[0].to_int()
+	if not _spawn(count):
+		return DevConsole.ERROR + "there is no Town Hall to add meeples at."
+	return "Added %d meeples at the Town Hall." % count

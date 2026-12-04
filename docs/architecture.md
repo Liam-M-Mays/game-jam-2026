@@ -19,6 +19,7 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [From click to finished building](#from-click-to-finished-building)
 - [Meeple job lifecycle](#meeple-job-lifecycle)
 - [How meeples find their way](#how-meeples-find-their-way)
+- [Dev tools](#dev-tools)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
 - [Class diagrams](#class-diagrams)
@@ -151,7 +152,7 @@ flowchart TD
     cells["2,091 cells: plain data, no node"]
     roadLayer["RoadLayer: draws the roads in one node, under the lit cells (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
-    pathTools["PathTools: dev tools for routes, debug builds only (path_tools.tscn)"]
+    devMenu["DevMenu: dev menu, console and tools, debug builds only (dev_menu.tscn)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
     objects["Buildings, and the trees, rocks and bushes that are hovered, hit, chosen or growing"]
     meeples["Meeples: plain data, one canvas item each, no node"]
@@ -176,7 +177,7 @@ flowchart TD
     grid --> cells
     grid --> roadLayer
     grid --> cellLayer
-    grid --> pathTools
+    grid --> devMenu
     grid --> rows
     grid --> objects
     grid --> meeples
@@ -288,7 +289,42 @@ A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a 
 
 When `Grid.place` puts down a base, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the base, so placing a building among thousands of meeples stays cheap.
 
-To see all this in the game, run a debug build and press the ` key (left of 1). `PathTools`, a scene under Grid in `grid.tscn`, opens a panel with four views: the walk map (`walk_map.gdshader` tints the fine cells, red on a base, brown on a road, dark off the world), every meeple's way ahead (`Meeple.add_way_lines`), one clicked meeple's way and state (`Meeple.way_state`), and stats from `Grid.paths_found` and `Grid.path_usec`. M adds 500 meeples at the Town Hall. An exported game frees `PathTools` at once.
+To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has four views: the walk map (`walk_map.gdshader` tints the fine cells, red on a base, brown on a road, dark off the world), every meeple's way ahead (`Meeple.add_way_lines`), one clicked meeple's way and state (`Meeple.way_state`), and stats from `Grid.paths_found` and `Grid.path_usec`. M adds 500 meeples at the Town Hall.
+
+## Dev tools
+
+From `assets/Scripts/Dev/`. Only a debug build has them: `DevMenu` sits under Grid in `grid.tscn`, so both game scenes get it, and an exported game frees it, with every tool, in `_ready`. A hint under the HUD's speed button says which keys open it.
+
+- The ` key opens the dev menu, a panel of tabs. Each tab is a tool: a scene whose root extends `DevTool`, listed once in `DevMenu.TOOLS`. `DevMenu` moves the tool's `page` (its controls) into the tabs, and the tool's own node stays under `DevMenu`, so it can draw in Grid's space over the world. To add a tool, make its scene and script and add the scene to `TOOLS`.
+- The / key opens `DevConsole`. Each tool adds its commands in `add_commands`; `help` lists them all. While the console has the keyboard, `InputMode.is_typing()` is true, and the game keys that a text box cannot stop (the build menu's number keys, the camera's WASD and QE) do nothing.
+- Mouse clicks over the world reach `DevMenu._input` before the game. It hands them to the tool that holds the mouse (`take_mouse`), or else to each tool's `world_input`. A tool that takes a click marks it handled, so no building is placed or picked and no tree is clicked. Esc or a right click lets go of the mouse.
+- The tools use the game's own functions, so counts, caps, the HUD and saves stay right. Time sets `GameState.set_dev_speed` (0 holds the game still; the F key and the HUD's button go back to the player's speeds). Cheats use `Inventory.add`, `Storage.add_stock`, `Grid.add_drop`, `Building.finish_now`, `TownHall.upgrade` and `BuildMenu.unlock_all`. Spawn uses `Grid.spawn_meeple`, `Grid.restore_standing` and `Grid.add_drop`, and its clear brush `Harvestable.remove_now`, `ResourceDrop.consume` and `Meeple.die`.
+
+```mermaid
+flowchart LR
+    grid["Grid (grid.gd)"]
+    menu["DevMenu (dev_menu.tscn): ` key, tabs, hint, status line"]
+    console["DevConsole: / key, help, Tab, history"]
+    paths["Paths (path_tools.tscn): walk map, routes, picked meeple, stats"]
+    time["Time (time_tools.tscn): hold still, step, x1 to x16"]
+    cheats["Cheats (cheat_tools.tscn): resources, finish sites, instant build, unlock, Town Hall level"]
+    spawn["Spawn (spawn_tools.tscn): place with the mouse, clear brush"]
+    game["GameState, Inventory, Storage, Building, TownHall, BuildMenu"]
+
+    grid --> menu
+    menu --> console
+    menu --> paths
+    menu --> time
+    menu --> cheats
+    menu --> spawn
+    paths -. commands .-> console
+    time -. commands .-> console
+    cheats -. commands .-> console
+    spawn -. commands .-> console
+    time --> game
+    cheats --> game
+    spawn --> grid
+```
 
 ## Building construction lifecycle
 
@@ -418,9 +454,18 @@ classDiagram
         +is_free(at) / free_point(at)
         +changes: int / map_layers(), for the dev tools
     }
-    class PathTools {
+    class DevMenu {
         <<scene>>
         +debug builds only
+        +TOOLS: one tab per DevTool scene
+        +take_mouse(tool, status) / release_mouse(tool)
+    }
+    class DevTool {
+        +title / page
+        +add_commands(console)
+        +world_input(event, at): bool
+    }
+    class PathTools {
         +walk map, routes, picked meeple, stats
     }
     class AreaIndex {
@@ -512,6 +557,7 @@ classDiagram
         +texture_for(item): Texture2D
         +is_still(): bool
         +cancel_job()
+        +remove_now(): dev tools' clear brush
         +is_marked(): bool
         +mark_for_clearing()
     }
@@ -559,6 +605,7 @@ classDiagram
         +mark_land(grid, cells)
         +land_not_cleared(cell)
         +cancel_waiting(say)
+        +finish_now(): bool, for the dev tools
     }
     class BuildFrame {
         <<resource>>
@@ -587,6 +634,7 @@ classDiagram
         +held(): int
         +has_room(): bool
         +store(drop)
+        +add_stock(amount): int, for the dev tools
         +claim() / unclaim()
         +spare(): int
         +unclaimed(): int
@@ -677,7 +725,10 @@ classDiagram
     Grid ..> RoadLayer : roads by coords, drawn by
     Grid ..> WalkGrid : walk, where meeples can go and their routes
     WalkGrid ..> GridObject : walks around its base
-    Grid *-- PathTools : dev tools, reads walk and meeples
+    Grid *-- DevMenu : dev tools, debug builds only
+    DevMenu *-- DevTool : one per tab
+    DevTool <|-- PathTools
+    PathTools ..> WalkGrid : reads walk and meeples
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -835,6 +886,7 @@ classDiagram
         +tip(text) / fact(text) / warn(text)
         +cycle_speed()
         +set_speed_index(i)
+        +set_dev_speed(value) / has_dev_speed()
     }
     class UISounds {
         <<unnamed>>
@@ -882,6 +934,7 @@ classDiagram
         +DEFAULT_FOCUS: group name
         +using_mouse: bool
         +focus_default()
+        +is_typing(): bool
     }
     class SettingsMenu {
         +signal closed
@@ -930,6 +983,7 @@ classDiagram
         +build_system: BuildSystem
         +open() / close()
         +unlocked_names(level)
+        +unlock_all: static, for the dev tools
         +display_name(scene) static
         +Road entry: BuildSystem.start_roads()
     }
@@ -960,6 +1014,7 @@ classDiagram
     }
     class CameraControls {
         +move_speed, min_zoom, max_zoom
+        +moves in real time, not game time
         +zoom_by(factor)
         +zoom_to_mouse(factor)
         +is_zoomed_out(): bool

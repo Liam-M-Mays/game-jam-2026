@@ -6,20 +6,19 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_map"]
 shader = ExtResource("2_map")
 
-[node name="PathTools" type="Node2D" node_paths=PackedStringArray("panel", "walk_map_box", "routes_box", "pick_box", "stats_box", "spawn_button", "stats_label", "meeple_label", "readout", "menu", "walk_map")]
-process_mode = 3
-z_index = 100
+[node name="PathTools" type="Node2D" node_paths=PackedStringArray("page", "walk_map_box", "routes_box", "pick_box", "stats_box", "spawn_button", "stats_label", "meeple_label", "readout", "readout_layer", "walk_map")]
 script = ExtResource("1_tools")
-panel = NodePath("Menu/Panel")
-walk_map_box = NodePath("Menu/Panel/Box/WalkMap")
-routes_box = NodePath("Menu/Panel/Box/Routes")
-pick_box = NodePath("Menu/Panel/Box/Pick")
-stats_box = NodePath("Menu/Panel/Box/Stats")
-spawn_button = NodePath("Menu/Panel/Box/Spawn")
-stats_label = NodePath("Menu/Readout/Box/StatsLabel")
-meeple_label = NodePath("Menu/Readout/Box/MeepleLabel")
-readout = NodePath("Menu/Readout")
-menu = NodePath("Menu")
+title = "Paths"
+page = NodePath("Page")
+walk_map_box = NodePath("Page/WalkMap")
+routes_box = NodePath("Page/Routes")
+pick_box = NodePath("Page/Pick")
+stats_box = NodePath("Page/Stats")
+spawn_button = NodePath("Page/Spawn")
+stats_label = NodePath("Readout/Panel/Box/StatsLabel")
+meeple_label = NodePath("Readout/Panel/Box/MeepleLabel")
+readout = NodePath("Readout/Panel")
+readout_layer = NodePath("Readout")
 walk_map = NodePath("WalkMap")
 
 [node name="WalkMap" type="Sprite2D" parent="."]
@@ -28,78 +27,64 @@ texture_filter = 1
 material = SubResource("ShaderMaterial_map")
 centered = false
 
-[node name="Menu" type="CanvasLayer" parent="."]
-layer = 10
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
 
-[node name="Panel" type="PanelContainer" parent="Menu"]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -476.0
-offset_top = 140.0
-offset_right = -16.0
-offset_bottom = 180.0
-grow_horizontal = 0
-
-[node name="Box" type="VBoxContainer" parent="Menu/Panel"]
+[node name="WalkMap" type="CheckBox" parent="Page"]
 layout_mode = 2
-
-[node name="Title" type="Label" parent="Menu/Panel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "Dev tools (` key)"
-
-[node name="WalkMap" type="CheckBox" parent="Menu/Panel/Box"]
-layout_mode = 2
+tooltip_text = "Tints where meeples can walk. Red: a building. Brown: a road. Dark: off the world."
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
 text = "Walk map"
 
-[node name="Routes" type="CheckBox" parent="Menu/Panel/Box"]
+[node name="Routes" type="CheckBox" parent="Page"]
 layout_mode = 2
+tooltip_text = "Draws the way ahead of every meeple on screen."
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
 text = "All routes"
 
-[node name="Legend" type="Label" parent="Menu/Panel/Box"]
+[node name="Legend" type="Label" parent="Page"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "white: straight   blue: route   orange: road   red dot: holding"
+text = "white: straight   blue: route\norange: road   red dot: holding still"
 autowrap_mode = 3
 
-[node name="Pick" type="CheckBox" parent="Menu/Panel/Box"]
+[node name="Pick" type="CheckBox" parent="Page"]
 layout_mode = 2
+tooltip_text = "Then left click a meeple to see its way, its job and its place in the route queue."
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
 text = "Click a meeple"
 
-[node name="Stats" type="CheckBox" parent="Menu/Panel/Box"]
+[node name="Stats" type="CheckBox" parent="Page"]
 layout_mode = 2
+tooltip_text = "Shows the FPS, the meeples and how long routes take, at the top left."
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
 text = "Stats"
 
-[node name="Spawn" type="Button" parent="Menu/Panel/Box"]
+[node name="Spawn" type="Button" parent="Page"]
 layout_mode = 2
+tooltip_text = "Adds 500 meeples at the Town Hall, for a stress test. The M key does the same."
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "Spawn 500 meeples (M)"
+text = "Add 500 meeples (M)"
 
-[node name="Readout" type="PanelContainer" parent="Menu"]
+[node name="Readout" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Panel" type="PanelContainer" parent="Readout"]
 offset_left = 24.0
 offset_top = 140.0
 offset_right = 504.0
 offset_bottom = 180.0
 mouse_filter = 2
 
-[node name="Box" type="VBoxContainer" parent="Menu/Readout"]
+[node name="Box" type="VBoxContainer" parent="Readout/Panel"]
 layout_mode = 2
 
-[node name="StatsLabel" type="Label" parent="Menu/Readout/Box"]
+[node name="StatsLabel" type="Label" parent="Readout/Panel/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 
-[node name="MeepleLabel" type="Label" parent="Menu/Readout/Box"]
+[node name="MeepleLabel" type="Label" parent="Readout/Panel/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
