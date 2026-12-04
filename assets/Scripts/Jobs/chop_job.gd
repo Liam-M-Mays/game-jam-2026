@@ -11,6 +11,9 @@ func _init(target_tree : Harvestable) -> void:
 func place() -> Vector2:
 	return target.global_position
 
+func describe() -> String:
+	return "Chop a %s" % (target.display_name().to_lower() if is_instance_valid(target) else "tree")
+
 func start(worker : Meeple) -> void:
 	worker.move_to(target.global_position, target.cells)
 

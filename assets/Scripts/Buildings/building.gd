@@ -356,6 +356,10 @@ func left_total() -> int:
 		total += _left[kind]
 	return total
 
+## The drops on their way here, per kind: hauls walking to them or carrying them. The dev tools show it.
+func incoming() -> Dictionary[String, int]:
+	return _incoming.duplicate()
+
 ## A haul put back from a save is on its way here with `count` drops of `kind`.
 func add_incoming(kind : String, count : int) -> void:
 	_incoming[kind] = _incoming.get(kind, 0) + count

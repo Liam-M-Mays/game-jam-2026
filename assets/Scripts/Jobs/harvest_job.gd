@@ -10,6 +10,9 @@ func _init(target_harvestable : Harvestable) -> void:
 func place() -> Vector2:
 	return target.global_position
 
+func describe() -> String:
+	return "Clear a marked %s" % (target.display_name().to_lower() if is_instance_valid(target) else "tree")
+
 func start(worker : Meeple) -> void:
 	worker.move_to(target.global_position, target.cells)
 
