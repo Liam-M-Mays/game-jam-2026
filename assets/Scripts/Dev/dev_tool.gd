@@ -10,6 +10,9 @@ class_name DevTool
 @export var title := ""
 ## The tab's controls. DevMenu moves them into its tabs.
 @export var page : Control
+## Optional: a panel that stays on screen while the menu is closed, like the Perf overlay. DevMenu moves it into
+## the column of readouts at the top left, under the HUD, so readouts of different tools never cover each other.
+@export var readout : Control
 
 ## Set before the tool enters the tree.
 var menu : DevMenu

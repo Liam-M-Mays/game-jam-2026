@@ -17,6 +17,10 @@ const TOOLS : Array[PackedScene] = [
 	preload("res://assets/Scenes/Dev/time_tools.tscn"),
 	preload("res://assets/Scenes/Dev/cheat_tools.tscn"),
 	preload("res://assets/Scenes/Dev/spawn_tools.tscn"),
+	preload("res://assets/Scenes/Dev/job_tools.tscn"),
+	preload("res://assets/Scenes/Dev/inspect_tools.tscn"),
+	preload("res://assets/Scenes/Dev/perf_tools.tscn"),
+	preload("res://assets/Scenes/Dev/save_tools.tscn"),
 ]
 ## The key left of 1: ` on most keyboards, § on a European Mac. Not F3: on a Mac that key shows Mission Control.
 const MENU_KEYS : Array[Key] = [KEY_QUOTELEFT, KEY_SECTION]
@@ -32,6 +36,8 @@ const CONSOLE_KEY := KEY_SLASH
 ## A line at the bottom of the screen that tells what a click in the world does now.
 @export var status_box : Control
 @export var status_label : Label
+## The column at the top left that holds the tools' readouts (see DevTool.readout).
+@export var readouts : Container
 
 var grid : Grid
 var tools : Array[DevTool] = []
@@ -67,6 +73,9 @@ func _add_tool(tool : DevTool) -> void:
 	page.get_parent().remove_child(page)
 	page.name = tool.title
 	tabs.add_child(page)
+	if tool.readout != null:
+		tool.readout.get_parent().remove_child(tool.readout)
+		readouts.add_child(tool.readout)
 
 func _process(_delta : float) -> void:
 	# The dev menu runs while the game is paused only to hide its menus then.
@@ -75,6 +84,19 @@ func _process(_delta : float) -> void:
 ## Opens the console and gives it the keyboard.
 func open_console() -> void:
 	console.open()
+
+## The tool made from `script`, like `find_tool(InspectTools)`. Null when there is none.
+func find_tool(script : Script) -> DevTool:
+	for tool in tools:
+		if tool.get_script() == script:
+			return tool
+	return null
+
+## Moves the camera so `at`, in Grid's space, is in the middle of the screen.
+func look_at_spot(at : Vector2) -> void:
+	var camera := get_viewport().get_camera_2d()
+	if camera != null:
+		camera.global_position = get_global_transform() * at
 
 ## Shows the dev menu at the tab of `tool`.
 func show_tab(tool : DevTool) -> void:

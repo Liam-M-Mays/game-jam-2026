@@ -27,7 +27,7 @@ default_font_size = 22
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
 TabContainer/styles/panel = SubResource("StyleBoxFlat_page")
 
-[node name="DevMenu" type="Node2D" node_paths=PackedStringArray("ui", "panel", "tabs", "console", "console_button", "close_button", "status_box", "status_label")]
+[node name="DevMenu" type="Node2D" node_paths=PackedStringArray("ui", "panel", "tabs", "console", "console_button", "close_button", "status_box", "status_label", "readouts")]
 process_mode = 3
 z_index = 100
 script = ExtResource("1_menu")
@@ -39,6 +39,7 @@ console_button = NodePath("UI/Root/Panel/Box/Top/Console")
 close_button = NodePath("UI/Root/Panel/Box/Top/Close")
 status_box = NodePath("UI/Root/Status")
 status_label = NodePath("UI/Root/Status/Label")
+readouts = NodePath("UI/Root/Readouts")
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 10
@@ -70,12 +71,21 @@ theme_override_font_sizes/font_size = 20
 text = "Dev build:   ` dev menu    / console"
 horizontal_alignment = 2
 
+[node name="Readouts" type="VBoxContainer" parent="UI/Root"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 140.0
+offset_right = 584.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
 [node name="Panel" type="PanelContainer" parent="UI/Root"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -556.0
+offset_left = -736.0
 offset_top = 140.0
 offset_right = -16.0
 offset_bottom = 180.0
@@ -109,6 +119,28 @@ text = "Close (`)"
 layout_mode = 2
 focus_mode = 0
 
+[node name="Status" type="PanelContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -176.0
+offset_right = 330.0
+offset_bottom = -132.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="UI/Root/Status"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Left click the ground."
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Console" type="PanelContainer" parent="UI/Root" node_paths=PackedStringArray("output", "input")]
 layout_mode = 1
 anchors_preset = 2
@@ -139,22 +171,3 @@ layout_mode = 2
 tooltip_text = "Type a command and press Enter. help lists them. Tab completes, Up and Down bring back earlier lines, Esc closes."
 placeholder_text = "Type a command, like help. Esc closes."
 keep_editing_on_text_submit = true
-
-[node name="Status" type="PanelContainer" parent="UI/Root"]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -440.0
-offset_top = 132.0
-offset_right = 380.0
-offset_bottom = 176.0
-grow_horizontal = 2
-mouse_filter = 2
-
-[node name="Label" type="Label" parent="UI/Root/Status"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
-text = "Left click the ground."
-horizontal_alignment = 1
-autowrap_mode = 3
