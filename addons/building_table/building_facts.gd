@@ -1,16 +1,30 @@
 @tool
 extends RefCounted
-## What the building table shows for one building scene: its numbers and its warnings.
+## What the building tabs show for one building scene: its numbers, its look and its warnings.
 ##
 ## The editor does not run the game's building scripts, so a building's methods (last_stage, capacity,
-## max_level) cannot be called here. These facts work the same numbers out from the scene's properties.
-## test_building_facts.gd checks that they still match the game's own methods.
+## max_level, display_name) cannot be called here. These facts work the same numbers out from the scene's
+## properties. test_building_facts.gd checks that they still match the game's own methods.
 
 const STORAGE_SCRIPT := "res://assets/Scripts/Buildings/storage.gd"
 const TOWN_HALL_SCRIPT := "res://assets/Scripts/Buildings/town_hall.gd"
+const FACTS_SCRIPT := "res://addons/building_table/building_facts.gd"
+const Files := preload("res://addons/building_table/building_files.gd")
+
+## What a warning is about, so the Building details tab can show it next to that part.
+const ABOUT_SHEET := "sheet"
+const ABOUT_STAGES := "stages"
+const ABOUT_RULES := "rules"
 
 var path := ""
+## The name the player sees: building_name, or the file name when that is empty.
 var name := ""
+## The name from the file name alone.
+var file_name := ""
+## The building_name set in the scene, often empty.
+var custom_name := ""
+var description := ""
+var icon : Texture2D = null
 var in_menu := false
 var stages := 0
 ## The cost of each stage, one dictionary per stage. A stage with no frame costs nothing.
@@ -18,28 +32,76 @@ var stage_costs : Array[Dictionary] = []
 ## How many stages share each stage's frame resource, so editing one would change them all.
 var stage_shared : Array[int] = []
 var totals : Dictionary[String, int] = {}
+var min_to_start : Dictionary[String, int] = {}
 var unlock := 1
 var workers := 0
 var footprint := 1
 var depth := 1
 var max_hauls := 0
+var show_blueprint := true
 var is_storage := false
 var is_town_hall := false
 ## A storage's capacity, or the Town Hall's top level. 0 for other buildings.
 var holds := 0
 var max_items := 0
+## The Town Hall's meeple counts, one per upgrade.
+var meeples_required : Array[int] = []
+var texture : Texture2D = null
+var hframes := 1
+var vframes := 1
+var region_enabled := false
+var region_rect := Rect2()
+var reverse_frames := false
 var warnings : Array[String] = []
+## What each warning is about: ABOUT_SHEET, ABOUT_STAGES or ABOUT_RULES.
+var warning_topics : Array[String] = []
 
 
 ## Reads [param root], the root node of the building scene at [param scene_path].
 ## [param town_hall_levels] is the Town Hall's top level, 0 when it is unknown.
 static func read(scene_path : String, root : Node, menu : bool, town_hall_levels : int) -> RefCounted:
-	var facts = load("res://addons/building_table/building_facts.gd").new()
+	var facts = load(FACTS_SCRIPT).new()
 	facts.path = scene_path
-	facts.name = scene_path.get_file().get_basename().trim_suffix("_build").capitalize()
+	facts.file_name = scene_path.get_file().get_basename().trim_suffix("_build").capitalize()
 	facts.in_menu = menu
 	facts._read(root, town_hall_levels)
 	return facts
+
+
+## Reads every building scene, in build menu order, then the rest by name.
+static func read_all() -> Array:
+	var menu := Files.menu_paths()
+	var roots := {}
+	var hall_levels := 0
+	for scene_path in Files.scene_paths():
+		var scene := load(scene_path) as PackedScene
+		var root := scene.instantiate() if scene != null else null
+		if root == null:
+			continue
+		roots[scene_path] = root
+		var facts = read(scene_path, root, menu.has(scene_path), 0)
+		if facts.is_town_hall:
+			hall_levels = facts.holds
+	var list := []
+	for scene_path in roots:
+		list.append(read(scene_path, roots[scene_path], menu.has(scene_path), hall_levels))
+		roots[scene_path].free()
+	list.sort_custom(func(a, b) -> bool: return _order(a, menu) < _order(b, menu))
+	return list
+
+
+## The Town Hall's top level, read from its scene. 0 when there is no Town Hall.
+static func town_hall_levels() -> int:
+	for scene_path in Files.scene_paths():
+		var scene := load(scene_path) as PackedScene
+		var root := scene.instantiate() if scene != null else null
+		if root == null:
+			continue
+		var facts = read(scene_path, root, true, 0)
+		root.free()
+		if facts.is_town_hall:
+			return facts.holds
+	return 0
 
 
 ## The names of every kind of cost in [param list], sorted.
@@ -53,6 +115,20 @@ static func kinds_of(list : Array) -> Array[String]:
 	return kinds
 
 
+## The kinds meeples can carry to a building site: the kinds that have a drop scene.
+static func carried_kinds() -> Array[String]:
+	var kinds : Array[String] = []
+	for kind in ResourceDrop.SCENES:
+		kinds.append(kind)
+	kinds.sort()
+	return kinds
+
+
+static func _order(facts, menu : Array[String]) -> String:
+	var at := menu.find(facts.path)
+	return "%03d" % at if at >= 0 else "999" + facts.name
+
+
 ## The sum of every cost.
 func total() -> int:
 	var sum := 0
@@ -61,11 +137,46 @@ func total() -> int:
 	return sum
 
 
+## The warnings about [param topic].
+func warnings_about(topic : String) -> Array[String]:
+	var found : Array[String] = []
+	for index in warnings.size():
+		if warning_topics[index] == topic:
+			found.append(warnings[index])
+	return found
+
+
+## The picture in the sheet that [param stage] shows. Stage 0 is the first one built.
+func stage_frame(stage : int) -> int:
+	return stages - 1 - stage if reverse_frames else stage
+
+
+## The part of the sheet that holds picture [param index], in pixels. Empty when there is no sheet.
+func frame_rect(index : int) -> Rect2:
+	if texture == null:
+		return Rect2()
+	var sheet := region_rect if region_enabled else Rect2(Vector2.ZERO, texture.get_size())
+	var size := sheet.size / Vector2(maxi(hframes, 1), maxi(vframes, 1))
+	var cell := Vector2(index % maxi(hframes, 1), floori(float(index) / maxi(hframes, 1)))
+	return Rect2(sheet.position + cell * size, size)
+
+
 func _read(root : Node, town_hall_levels : int) -> void:
 	var script : Script = root.get_script()
 	is_storage = _is_or_extends(script, STORAGE_SCRIPT)
 	is_town_hall = _is_or_extends(script, TOWN_HALL_SCRIPT)
-	var hframes : int = root.get("hframes")
+	custom_name = root.get("building_name")
+	name = custom_name if custom_name != "" else file_name
+	description = root.get("description")
+	icon = root.get("icon_texture")
+	texture = root.get("texture")
+	hframes = root.get("hframes")
+	vframes = root.get("vframes")
+	region_enabled = root.get("region_enabled")
+	region_rect = root.get("region_rect")
+	reverse_frames = root.get("reverse_frames")
+	show_blueprint = root.get("show_blueprint")
+	min_to_start.assign(root.get("min_to_start"))
 	var build_frames : int = root.get("build_frames")
 	stages = build_frames if build_frames > 0 else hframes
 	var frames : Array = root.get("frames")
@@ -86,42 +197,49 @@ func _read(root : Node, town_hall_levels : int) -> void:
 		holds = max_items if max_items > 0 else hframes - stages
 	elif is_town_hall:
 		holds = hframes - (stages - 1)
-	_warn(root, frames, hframes, town_hall_levels)
+		meeples_required.assign(root.get("meeples_required"))
+	_warn(frames, town_hall_levels)
 
 
-func _warn(root : Node, frames : Array, hframes : int, town_hall_levels : int) -> void:
-	var texture : Texture2D = root.get("texture")
+func _warn(frames : Array, town_hall_levels : int) -> void:
 	if texture == null:
-		warnings.append("Has no sprite sheet.")
+		_add(ABOUT_SHEET, "Has no sprite sheet.")
 	else:
 		# A sprite with a region cuts its frames from the region, not from the whole sheet.
-		var width := int((root.get("region_rect") as Rect2).size.x) if root.get("region_enabled") else texture.get_width()
+		var width := int(region_rect.size.x) if region_enabled else texture.get_width()
 		if width % hframes != 0:
-			warnings.append("The sheet is %d px wide, which does not split into %d frames." % [width, hframes])
+			_add(ABOUT_SHEET, "The sheet is %d px wide, which does not split into %d pictures." % [width, hframes])
 	if stages > hframes:
-		warnings.append("build_frames is %d but the sheet has only %d frames." % [stages, hframes])
+		_add(ABOUT_SHEET, "It has %d stages but the sheet has only %d pictures." % [stages, hframes])
 	if frames.size() > stages:
-		warnings.append("Has %d stage costs but only %d stages: the last %d are never paid." % [frames.size(), stages, frames.size() - stages])
+		_add(ABOUT_STAGES, "It has %d stage costs but only %d stages. The extra costs are never paid." % [frames.size(), stages])
 	var free_stages := 0
 	for cost in stage_costs:
 		if cost.is_empty():
 			free_stages += 1
 	if free_stages > 0 and free_stages < stages:
-		warnings.append("%d of %d stages cost nothing." % [free_stages, stages])
-	var min_to_start : Dictionary = root.get("min_to_start")
+		_add(ABOUT_STAGES, "%d of %d stages cost nothing." % [free_stages, stages])
+	var carried := carried_kinds()
+	for kind in totals:
+		if not carried.has(kind):
+			_add(ABOUT_STAGES, "Costs %s, but meeples can only carry %s." % [kind, " and ".join(carried)])
 	for kind in min_to_start:
 		if not totals.has(kind):
-			warnings.append("Needs %s to start, but never costs %s." % [kind, kind])
+			_add(ABOUT_RULES, "Needs %s to start, but never costs %s." % [kind, kind])
 	if is_storage and holds < 1:
-		warnings.append("Holds nothing: the sheet has no fill frames and max_items is 0.")
+		_add(ABOUT_RULES, "Holds nothing: the sheet has no fill pictures and Holds is 0.")
 	if is_town_hall:
-		var counts : Array = root.get("meeples_required")
-		if counts.size() < holds - 1:
-			warnings.append("Has %d levels but meeple counts for only %d upgrades." % [holds, counts.size()])
+		if meeples_required.size() < holds - 1:
+			_add(ABOUT_RULES, "Has %d levels but meeple counts for only %d upgrades." % [holds, meeples_required.size()])
 	elif town_hall_levels > 0 and unlock > town_hall_levels:
-		warnings.append("Never unlocks: it needs Town Hall level %d, and the Town Hall stops at %d." % [unlock, town_hall_levels])
+		_add(ABOUT_RULES, "Never unlocks: it needs Town Hall level %d, and the Town Hall stops at %d." % [unlock, town_hall_levels])
 	if not in_menu and not is_town_hall:
-		warnings.append("Not in the build menu.")
+		_add(ABOUT_RULES, "Not in the build menu.")
+
+
+func _add(topic : String, text : String) -> void:
+	warnings.append(text)
+	warning_topics.append(topic)
 
 
 static func _is_or_extends(script : Script, target : String) -> bool:

@@ -345,19 +345,33 @@ stateDiagram-v2
 
 Editor plugins live in `addons/`, the folder Godot loads them from. They run only in the editor, never in the game.
 
-The building table (`addons/building_table/`, #33) is the Buildings tab in the bottom panel. It reads every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away.
+The building table (`addons/building_table/`, #33) adds two tabs to the bottom panel and a warning box to the Inspector. It reads every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away.
+
+- **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost and its warnings. New building... copies a scene.
+- **Building details** (`building_page.gd`) edits one building: each stage's picture cut from the sprite sheet with its cost under it, the whole sheet with each picture marked (`sheet_view.gd`), the name, text and menu icon, and the game rules. Each warning shows in the part it is about. Picking a row in Buildings picks the building here; Edit details or a double-click opens the tab.
+- **Inspector**: picking the root node of a building scene shows its warnings at the top of the Inspector (`building_inspector.gd`), with a button to open it in Building details.
 
 ```mermaid
 flowchart LR
-    Plugin[plugin.gd<br/>adds the tab] --> Table[building_table.gd<br/>the two tables and the New building dialog]
-    Table --> Facts[building_facts.gd<br/>numbers and warnings of one scene]
-    Table --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
+    Plugin[plugin.gd<br/>adds both tabs and the Inspector box] --> Table[building_table.gd<br/>Buildings tab]
+    Plugin --> Page[building_page.gd<br/>Building details tab]
+    Plugin --> Inspector[building_inspector.gd<br/>warnings in the Inspector]
+    Page --> Sheet[sheet_view.gd<br/>the whole sheet, marked]
+    Table --> Facts[building_facts.gd<br/>numbers, look and warnings of one scene]
+    Page --> Facts
+    Inspector --> Facts
+    Page --> Edits[building_edits.gd<br/>stage costs, adding and removing stages]
+    Table --> Saver[building_saver.gd<br/>opens, edits and saves a scene]
+    Page --> Saver
+    Saver --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
     Facts -. reads .-> Scenes[(assets/Scenes/Buildings/*.tscn)]
-    Table -. saves .-> Scenes
+    Saver -. saves .-> Scenes
     Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
 ```
 
-The editor does not run the game's building scripts, so `building_facts.gd` works out stages, costs, capacity and Town Hall levels from the scene's properties. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `last_stage()`, `costs`, `capacity()` and `max_level()`.
+The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, and that changing one stage's cost leaves the stages that shared it alone.
+
+A building's name is its optional `building_name`, or its file name when that is empty, so renaming a building never renames its file: saves and the build menu keep finding the scene by its path.
 
 ## Class diagrams
 
@@ -495,6 +509,7 @@ classDiagram
         +frames: Array[BuildFrame]
         +min_to_start: Dictionary[String, int]
         +required_town_hall_level: int
+        +building_name: String
         +description: String
         +worker_slots: int
         +max_hauls: int
@@ -523,6 +538,8 @@ classDiagram
         +take_down(kind): ResourceDrop
         +moved_from(): Building / is_coming_down(): bool
         +icon(): Texture2D
+        +display_name(): String
+        +name_from_path(path) static
         +can_place_at() / placement_area()
         +area_at(grid, anchor): Array[Cell]
         +build_after(scene): PackedScene
