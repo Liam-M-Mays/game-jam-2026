@@ -277,3 +277,15 @@ func test_a_trip_takes_the_faster_of_two_roads() -> void:
 			went_down = went_down or point.y > from.y + away
 		check(road.has(2), "the trip walks part of the way on the fast road, row %d" % fast_row)
 		check_eq([went_up, went_down], [fast_row == 6, fast_row == 14], "the trip goes round by the fast road, row %d" % fast_row)
+	# One slow cell in the middle of the fast road slows only that piece, not the whole straight row.
+	walk.set_road(Vector2i(20, 14), 0)
+	var route := walk.find_route(from, to)
+	var points : PackedVector2Array = route["points"]
+	var road : PackedByteArray = route["road"]
+	var fast_length := 0.0
+	var at := from
+	for i in range(points.size()):
+		if road[i] == 2:
+			fast_length += at.distance_to(points[i])
+		at = points[i]
+	check(fast_length > 25 * WalkGrid.CELL_SIZE.x * walk._scale.x, "the trip walks the rest of the fast road fast")

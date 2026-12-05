@@ -384,33 +384,42 @@ func _road_route(from : Vector2, to : Vector2, points : PackedVector2Array, road
 	kinds.resize(along.size())
 	var time := 0.0
 	var prefer := 1.0
-	for i in range(along.size()):
-		kinds[i] = _road[_index(_cell(along[i]))]
-		prefer = maxf(prefer, _prefers[kinds[i]])
-		if i > 0:
-			time += along[i - 1].distance_to(along[i]) / leg_speeds[kinds[i]]
+	if leg_speeds.size() == 2:
+		# One kind of road, the usual case: no need to look up each cell.
+		kinds.fill(1)
+		for i in range(1, along.size()):
+			time += along[i - 1].distance_to(along[i])
+		time /= leg_speeds[1]
+		prefer = maxf(prefer, _prefers[1])
+	else:
+		for i in range(along.size()):
+			# The road byte of the fine cell under the point, as _road[_index(_cell(p))] without the calls.
+			var x := floori((along[i].x - ORIGIN.x) / STEP.x) - _i0
+			var y := floori((along[i].y - ORIGIN.y) / STEP.y) - _j0
+			kinds[i] = _road[x + y * _w]
+			prefer = maxf(prefer, _prefers[kinds[i]])
+			if i > 0:
+				time += along[i - 1].distance_to(along[i]) / leg_speeds[kinds[i]]
 	var off_road := from.distance_to(_anchor(ends[0])) + _anchor(ends[1]).distance_to(to)
 	if off_road + time > from.distance_to(to) * prefer:
 		return false
 	_fine_route(from, along[0], points, road)
-	# Keep the road's corners, then go straight wherever the line stays on the road. Each leg counts
-	# as the slowest road it goes along.
+	# Keep the road's corners and the points where the kind of road changes, then go straight wherever
+	# the line stays on this leg's kind of road or a faster one. A piece counts as the road it goes to.
 	var corners := PackedInt32Array([0])
 	for i in range(1, along.size() - 1):
-		if along[i] - along[i - 1] != along[i + 1] - along[i]:
+		if along[i] - along[i - 1] != along[i + 1] - along[i] or kinds[i] != kinds[i + 1]:
 			corners.append(i)
 	corners.append(along.size() - 1)
 	var a := 0
 	while a < corners.size() - 1:
+		var kind := kinds[corners[a] + 1]
 		var q := a + 1
-		while q + 1 < corners.size() and _road_on_line(along[corners[a]], along[corners[q + 1]]) != 0:
+		while q + 1 < corners.size() and kinds[corners[q] + 1] == kind \
+				and _road_on_line(along[corners[a]], along[corners[q + 1]]) == kind:
 			q += 1
-		var slowest := kinds[corners[a] + 1]
-		for i in range(corners[a] + 2, corners[q] + 1):
-			if leg_speeds[kinds[i]] < leg_speeds[slowest]:
-				slowest = kinds[i]
 		points.append(along[corners[q]])
-		road.append(slowest)
+		road.append(kind)
 		a = q
 	_fine_route(along[along.size() - 1], to, points, road)
 	return true
