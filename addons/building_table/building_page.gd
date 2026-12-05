@@ -2,7 +2,7 @@
 extends VBoxContainer
 ## The Building details tab, in Game data in the editor's bottom panel: one building, with its pictures.
 ##
-## It edits the name and text, the game rules, the values only this kind of building has,
+## It edits the name and text, the game rules, the values only this kind of building has, the walk area,
 ## the sprite sheet, and the cost of each stage under that stage's picture. The stages are on the left, in
 ## rows that wrap, and the rest on the right. Rows a building does not use are left out, like a road's
 ## workers and stages. Each side scrolls by itself. Every edit is saved to the scene straight away, the
@@ -17,10 +17,13 @@ const Files := preload("res://addons/building_table/building_files.gd")
 const Edits := preload("res://addons/building_table/building_edits.gd")
 const Saver := preload("res://addons/building_table/building_saver.gd")
 const SheetView := preload("res://addons/building_table/sheet_view.gd")
+const WalkView := preload("res://addons/building_table/walk_view.gd")
 ## How tall a stage picture is drawn, before the editor's scale.
 const PICTURE_HEIGHT := 72.0
 ## How tall the whole sheet is drawn, at most, before the editor's scale.
 const SHEET_HEIGHT := 150.0
+## How tall the walk area is drawn, at most, before the editor's scale.
+const WALK_HEIGHT := 200.0
 ## The width of the name, rules and sheet parts, before the editor's scale.
 const SECTION_WIDTH := 330.0
 const MIN_HEIGHT := 360.0
@@ -162,7 +165,7 @@ func _layout_of(facts) -> String:
 	return str([facts.path, facts.stages, _kinds(), facts.texture, facts.icon, facts.hframes, facts.vframes,
 		facts.region_enabled, facts.reverse_frames, facts.stage_shared, facts.is_storage, facts.holds,
 		facts.min_to_start.keys(), facts.meeples_required.size(), facts.unused, _special_layout(facts),
-		facts.footprint, facts.depth])
+		facts.footprint, facts.depth, facts.offset, facts.centered])
 
 
 ## The names, types and ranges of the special values, which decide their boxes. Their values do not.
@@ -204,6 +207,8 @@ func _rebuild() -> void:
 	side.add_child(_rules_part())
 	if not _facts.special.is_empty():
 		side.add_child(_special_part())
+	if not _facts.unused.has("walk_cells"):
+		side.add_child(_walk_part())
 	side.add_child(_sheet_part())
 	_restore_focus.call_deferred(focused)
 
@@ -229,7 +234,8 @@ func _update_values() -> void:
 			control.color = value
 		elif control is Label:
 			control.text = value
-
+		elif control.has_method("show_value"):
+			control.show_value(value)
 	for entry in _warning_boxes:
 		_fill_warnings(entry[0], entry[1])
 	if _total_label != null:
@@ -653,6 +659,65 @@ static func _value_text(value : Variant) -> String:
 	if value is Color:
 		return "#" + value.to_html(false)
 	return str(value)
+
+
+## Paints the fine cells meeples walk around.
+func _walk_part() -> Control:
+	var box := _part("Walk area", Facts.ABOUT_WALK)
+	var hint := Label.new()
+	hint.text = "Meeples walk around red cells. Left-click or drag to paint, right-click or drag to clear. A closed ring of red can trap meeples."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 200 * _scale
+	hint.modulate = DIM
+	hint.mouse_filter = Control.MOUSE_FILTER_PASS
+	hint.tooltip_text = "Each grid cell has 2 by 2 fine cells. Each row of cells is 5 pixels right of the row above, so lower rows' fine cells can sit a little off the cell lines. The game finds them the same way."
+	box.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var view : Control = WalkView.new()
+	view.tooltip_text = "The finished picture over its footprint. Hover a fine cell to see what it does."
+	scroll.add_child(view)
+	var theme := EditorInterface.get_editor_theme()
+	view.show_facts(_facts, Vector2(SECTION_WIDTH - 24, WALK_HEIGHT) * _scale, theme.get_color(&"accent_color", &"Editor"),
+		theme.get_color(&"error_color", &"Editor"), theme.get_color(&"font_color", &"Label"))
+	view.painted.connect(func(cells : Array[Vector2i]) -> void: _save_walk(cells, "painted"))
+	_bind(view, "walk_area", func() -> Array[Vector2i]: return _facts.walk_cells)
+	scroll.custom_minimum_size.y = view.custom_minimum_size.y + 14 * _scale
+	box.add_child(scroll)
+	var bar := HBoxContainer.new()
+	box.add_child(bar)
+	var clear := Button.new()
+	clear.text = "Clear"
+	clear.icon = _icon(&"Clear")
+	clear.tooltip_text = "Clear every red cell, so meeples walk over the whole building."
+	var none : Array[Vector2i] = []
+	clear.pressed.connect(func() -> void: _save_walk(none, "cleared"))
+	bar.add_child(clear)
+	var fill := Button.new()
+	fill.text = "Fill footprint"
+	fill.icon = _icon(&"Add")
+	fill.tooltip_text = "Make every fine cell of the footprint red, so meeples walk around the whole building."
+	fill.pressed.connect(func() -> void: _save_walk(WalkView.every_cell(_facts.footprint, _facts.depth), "filled"))
+	bar.add_child(fill)
+	var count := Label.new()
+	count.modulate = DIM
+	count.mouse_filter = Control.MOUSE_FILTER_PASS
+	count.tooltip_text = "How many fine cells of the footprint are red."
+	_bind(count, "walk_count", func() -> String:
+		var on := 0
+		for cell in _facts.walk_cells:
+			if WalkView.on_footprint(cell, _facts.footprint, _facts.depth):
+				on += 1
+		return "%d of %d red" % [on, 4 * _facts.footprint * _facts.depth])
+	bar.add_child(count)
+	return box.get_meta("part")
+
+
+## Saves [param cells] as the walk area, sorted row by row so the scene file stays tidy.
+func _save_walk(cells : Array[Vector2i], how : String) -> void:
+	var sorted := cells.duplicate()
+	sorted.sort_custom(func(a : Vector2i, b : Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	_save("Walk area %s, %d red" % [how, sorted.size()], func(root : Node) -> void: root.set("walk_cells", sorted))
 
 
 ## The picture of a building that has no stages, like a road: it is laid at once and is free.

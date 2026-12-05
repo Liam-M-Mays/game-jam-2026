@@ -19,12 +19,13 @@ const Files := preload("res://addons/building_table/building_files.gd")
 const ABOUT_SHEET := "sheet"
 const ABOUT_STAGES := "stages"
 const ABOUT_RULES := "rules"
+const ABOUT_WALK := "walk"
 ## Special values the tabs show in a richer row of their own: a pile's Holds and the Town Hall's meeple counts.
 const SHOWN_ELSEWHERE : Array[String] = ["max_items", "meeples_required"]
 ## What a road does not use: it is free, laid at once by dragging, one cell at a time, and meeples walk over it.
 ## Its menu button always shows a piece of its art (Road.icon), so it has no menu icon either.
 const ROAD_UNUSED : Array[String] = ["show_blueprint", "worker_slots", "footprint", "footprint_depth", "max_hauls",
-	"frames", "min_to_start", "icon_texture"]
+	"frames", "min_to_start", "walk_cells", "icon_texture"]
 
 var path := ""
 ## The name the player sees: building_name, or the file name when that is empty.
@@ -60,6 +61,11 @@ var unused : Array[String] = []
 ## The values the building's own script adds to Building, one dictionary each: "name", "title", "type",
 ## "hint", "hint_string", "value" and "tip" (its ## comment, or "").
 var special : Array[Dictionary] = []
+## The fine cells meeples walk around (GridObject.walk_cells), counted from the first cell.
+var walk_cells : Array[Vector2i] = []
+## Where the picture is drawn from the first cell, in art pixels, as Sprite2D's offset and centered.
+var offset := Vector2.ZERO
+var centered := true
 ## The colour a road's white art is drawn in. White for every other building.
 var tint := Color.WHITE
 ## A storage's capacity, or the Town Hall's top level. 0 for other buildings.
@@ -226,6 +232,9 @@ func _read(root : Node, town_hall_levels : int) -> void:
 	footprint = root.get("footprint")
 	depth = root.get("footprint_depth")
 	max_hauls = root.get("max_hauls")
+	walk_cells.assign(root.get("walk_cells"))
+	offset = root.get("offset")
+	centered = root.get("centered")
 	special = _special_values(root)
 	if is_storage:
 		max_items = root.get("max_items")
@@ -270,6 +279,12 @@ func _warn(frames : Array, town_hall_levels : int) -> void:
 		_add(ABOUT_RULES, "Never unlocks: it needs Town Hall level %d, and the Town Hall stops at %d." % [unlock, town_hall_levels])
 	if not in_menu and not is_town_hall:
 		_add(ABOUT_RULES, "Not in the build menu.")
+	var off_footprint := 0
+	for cell in walk_cells:
+		if cell.x < 0 or cell.y < 0 or cell.x >= 2 * footprint or cell.y >= 2 * depth:
+			off_footprint += 1
+	if off_footprint > 0 and not unused.has("walk_cells"):
+		_add(ABOUT_WALK, "%d walk area cell%s off the footprint, so meeples walk there anyway. Fill footprint or Clear tidies it." % [off_footprint, " is" if off_footprint == 1 else "s are"])
 
 
 func _add(topic : String, text : String) -> void:

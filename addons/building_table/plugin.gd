@@ -33,7 +33,7 @@ func _enter_tree() -> void:
 	_dock.add_child(_resources)
 	var tabs := _dock.get_tab_bar()
 	tabs.set_tab_tooltip(0, "Every building in one table, to compare and change their numbers.")
-	tabs.set_tab_tooltip(1, "One building: its stage pictures and costs, sprite sheet, name, rules, and special values.")
+	tabs.set_tab_tooltip(1, "One building: its stage pictures and costs, sprite sheet, name, rules, special values and walk area.")
 	tabs.set_tab_tooltip(2, "Trees, rocks, bushes, drops and the village's food rules.")
 	add_control_to_bottom_panel(_dock, DOCK_NAME)
 	_inspector = INSPECTOR.new()

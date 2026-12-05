@@ -1,11 +1,12 @@
 extends GameTest
 ## #33: the editor cannot run the building scripts, so the building tabs work out a building's name, stages,
-## costs, capacity and special values from its scene. These tests check that they get the same
+## costs, capacity, special values and walk area from its scene. These tests check that they get the same
 ## answers as the game.
 
 const Facts := preload("res://addons/building_table/building_facts.gd")
 const Files := preload("res://addons/building_table/building_files.gd")
 const Edits := preload("res://addons/building_table/building_edits.gd")
+const WalkView := preload("res://addons/building_table/walk_view.gd")
 
 
 func test_table_numbers_match_the_game() -> void:
@@ -66,6 +67,31 @@ func test_the_tabs_list_the_values_only_a_kind_of_building_has() -> void:
 	var hall = _facts_of("res://assets/Scenes/Buildings/town_hall.tscn")
 	check_eq(_special_names(hall), ["meeple_capacity", "meeples_when_finished"], "the Town Hall's values, from Hut too")
 	check_eq(_special_names(_facts_of("res://assets/Scenes/Buildings/statue.tscn")), [], "a plain building has none")
+
+
+func test_the_walk_area_tab_blocks_the_fine_cells_the_game_blocks() -> void:
+	var size := 12
+	var all : Array[Vector2i] = []
+	for y in size:
+		for x in size:
+			all.append(Vector2i(x, y))
+	var walk := WalkGrid.new()
+	walk.build(all, size, Vector2.ONE)
+	var root : Building = load("res://assets/Scenes/Buildings/town_hall.tscn").instantiate()
+	check_eq(_facts_of("res://assets/Scenes/Buildings/town_hall.tscn").walk_cells, root.walk_cells, "the tab reads the walk area")
+	root.footprint_depth = 2
+	root.walk_cells = WalkView.every_cell(root.footprint, root.footprint_depth)
+	# Seven rows in a row cover every way a row's fine cells can sit against its grid cells.
+	for y in range(1, 8):
+		for x in [1, 4]:
+			var first := Vector2(7 * x + 5 * y, 5 * y)
+			root.cells.assign([Cell.new(first, null)])
+			var want : Array[Vector2i] = walk._area_ids(root)
+			var got : Array[Vector2i] = []
+			for entry in root.walk_cells:
+				got.append(WalkView.fine_cell(first, entry))
+			check_eq(got, want, "fine cells of a building at %d, %d" % [x, y])
+	root.free()
 
 
 func _facts_of(path : String):
