@@ -10,6 +10,7 @@ const WOOD_PILE := preload("res://assets/Scenes/Buildings/wood_pile.tscn")
 const BARN := preload("res://assets/Scenes/Buildings/barn.tscn")
 const FARM := preload("res://assets/Scenes/Buildings/farm.tscn")
 const LUMBERJACK := preload("res://assets/Scenes/Buildings/lumberjack.tscn")
+const DIRT_PATH := preload("res://assets/Scenes/Buildings/dirt_path.tscn")
 const TEST_PATH := "user://test_savegame.dat"
 
 var _level : Node
@@ -105,7 +106,7 @@ func _build_village(grid : Grid) -> void:
 	var moved := _place_done(grid, LUMBERJACK)
 	moved.rebuild_at(grid, _free_spot(grid, moved.footprint, moved.footprint_depth))
 	for cell in _free_spot(grid, 3):
-		grid.add_road(cell)
+		grid.add_road(cell, grid.road_kind(DIRT_PATH))
 
 
 ## Puts the parts of a save in a fixed order, and leaves out what moves on its own every frame.
@@ -118,8 +119,11 @@ func _comparable(data : Dictionary) -> Dictionary:
 	buildings.sort_custom(func(a, b) -> bool: return str(a["cells"]) < str(b["cells"]))
 	var drops : Array = data["drops"].map(func(d) -> String: return d["kind"])
 	drops.sort()
-	var roads : Array = data["roads"].duplicate()
-	roads.sort()
+	var roads : Array = []
+	for path in data["roads"]:
+		for coords in data["roads"][path]:
+			roads.append([path, coords])
+	roads.sort_custom(func(a, b) -> bool: return str(a) < str(b))
 	return {
 		"seed": data["seed"],
 		"stored": data["stored"],

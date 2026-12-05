@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://dwge87b35uh3w"]
+
+[ext_resource type="Texture2D" uid="uid://b6ccqm5ff6f8t" path="res://assets/Art/Environment/paths.png" id="1_rrs63"]
+[ext_resource type="Script" uid="uid://ehb66oqwp0qj" path="res://assets/Scripts/Buildings/road.gd" id="2_ycpgp"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bbtrr"]
+size = Vector2(7, 5)
+
+[node name="dirt_path" type="Sprite2D" unique_id=475432871 node_paths=PackedStringArray("area")]
+scale = Vector2(10, 10)
+texture = ExtResource("1_rrs63")
+script = ExtResource("2_ycpgp")
+speed = 1.5
+prefer = 1.1
+tint = Color(0.55, 0.42, 0.27, 1)
+build_frames = 1
+description = "A dirt path. Meeples walk faster on it, and go a little out of their way to use it."
+area = NodePath("Area2D")
+
+[node name="Area2D" type="Area2D" parent="." unique_id=1850528473]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=743419720]
+shape = SubResource("RectangleShape2D_bbtrr")

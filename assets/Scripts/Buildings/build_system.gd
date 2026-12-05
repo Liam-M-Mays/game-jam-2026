@@ -42,8 +42,10 @@ var _right_press_at := Vector2.ZERO
 var _tooltip := ConstructionTooltip.new()
 ## The building the player is moving. It stands where it is until a click picks the new spot.
 var _moving : Building = null
-## True while the build menu's Road entry is on.
+## True while a road from the build menu is being laid.
 var _laying_roads := false
+## The kind of road being laid (see Grid.road_kind).
+var _road_kind := -1
 ## What the drag under way does: lay roads or take them off. It is decided by the cell it starts on.
 var _stroke := Stroke.NONE
 ## Where the drag was last followed to, in world space.
@@ -57,6 +59,10 @@ func _ready() -> void:
 
 func start_build(scene : PackedScene) -> void:
 	var preview : Building = scene.instantiate()
+	if preview.places_by_drag():
+		preview.free()
+		start_roads(scene)
+		return
 	if preview.restricts_placement() and preview.placement_area(grid).is_empty():
 		placement_failed.emit(PlacementError.OUT_OF_AREA, preview.placement_hint())
 		preview.free()
@@ -78,13 +84,18 @@ func end_build() -> void:
 func is_building() -> bool:
 	return _preview != null or _laying_roads
 
-## The build menu's Road entry. Roads are free and only for looks. A drag that starts on grass lays them, one that starts
-## on a road takes them off. It stays on until Esc, a right click or the build button.
-func start_roads() -> void:
+## Lays roads of the road scene `scene`, such as the dirt path. Roads are free, and meeples walk faster on them and
+## prefer them on long trips. A drag that starts off this kind of road lays it, on grass or over another kind; one
+## that starts on it takes it off. It stays on until Esc, a right click or the build button.
+func start_roads(scene : PackedScene) -> void:
+	var kind := grid.road_kind(scene)
+	if kind < 0:
+		return
 	_clear_preview()
-	_scene = null
+	_scene = scene
+	_road_kind = kind
 	_laying_roads = true
-	build_started.emit(null)
+	build_started.emit(scene)
 
 ## The panel's Move button. Starts the same placing as a new building, with the same rules but free.
 ## A click puts a site there that builders build from the old building as they take it down.
@@ -253,7 +264,7 @@ func _start_stroke() -> void:
 	var cell := grid.cell_at(mouse)
 	if cell == null:
 		return
-	_stroke = Stroke.ERASE if grid.has_road(cell) else Stroke.PAINT
+	_stroke = Stroke.ERASE if grid.road_kind_at(cell) == _road_kind else Stroke.PAINT
 	_stroke_at = mouse
 	_stroke_cell = null
 	_stroke_changed = false
@@ -291,7 +302,8 @@ func _follow_stroke(mouse : Vector2) -> void:
 	_stroke_at = mouse
 
 ## Lays or takes off the road on `cell`. A road laid from a cell that touches it only on the slant also gets the
-## cell between them, because roads join only left, right, up and down.
+## cell between them, because roads join only left, right, up and down. A cell between that has a road already joins them.
+## Taking off takes only this kind of road.
 func _road_on(cell : Cell) -> void:
 	if _stroke == Stroke.PAINT and _stroke_cell != null:
 		var step := grid.coords_of(cell) - grid.coords_of(_stroke_cell)
@@ -299,31 +311,36 @@ func _road_on(cell : Cell) -> void:
 			var between := grid.cell_at_coords(grid.coords_of(_stroke_cell) + Vector2i(step.x, 0))
 			if between == null or not grid.can_have_road(between):
 				between = grid.cell_at_coords(grid.coords_of(_stroke_cell) + Vector2i(0, step.y))
-			if between != null and grid.add_road(between):
+			if between != null and not grid.has_road(between) and grid.add_road(between, _road_kind):
 				_stroke_changed = true
-	var changed := grid.add_road(cell) if _stroke == Stroke.PAINT else grid.remove_road(cell)
+	var changed := false
+	if _stroke == Stroke.PAINT:
+		changed = grid.add_road(cell, _road_kind)
+	elif grid.road_kind_at(cell) == _road_kind:
+		changed = grid.remove_road(cell)
 	_stroke_changed = _stroke_changed or changed
 	_stroke_cell = cell
 
 func _road_light(cell : Cell) -> Color:
-	if _stroke == Stroke.ERASE or (_stroke == Stroke.NONE and grid.has_road(cell)):
+	if _stroke == Stroke.ERASE or (_stroke == Stroke.NONE and grid.road_kind_at(cell) == _road_kind):
 		return ROAD_ERASE_COLOR
 	return FITS_COLOR if grid.has_road(cell) or grid.can_have_road(cell) else BLOCKED_COLOR
 
-## How to lay roads with the player's Hold or Toggle setting. The build menu's Road tooltip says the same.
+## How to lay roads with the player's Hold or Toggle setting. The build menu's road tooltips say the same.
 static func road_how() -> String:
 	if Settings.toggle_actions():
-		return "Click to start a road and click again to end it. Start on a road to take roads off."
-	return "Hold and drag to lay a road. Start on a road to take roads off."
+		return "Click to start a road and click again to end it. Start on this kind of road to take it off."
+	return "Hold and drag to lay a road. Start on this kind of road to take it off."
 
 func _road_note() -> String:
 	var stop := "Esc to stop" if Settings.toggle_actions() else "Esc or right-click to stop"
-	return "\n".join(["[b]Roads[/b]", "Free", road_how(), stop])
+	return "\n".join(["[b]%s[/b]" % grid.road_template(_road_kind).display_name(), "Free", road_how(), stop])
 
 func _clear_preview() -> void:
 	_show_lights({})
 	_tooltip.note = ""
 	_laying_roads = false
+	_road_kind = -1
 	_stroke = Stroke.NONE
 	_stroke_cell = null
 	if is_instance_valid(_moving):

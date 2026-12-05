@@ -4,8 +4,8 @@ extends Node
 ## What is saved: the world's seed (the same seed makes the same cells and ground), every tree, rock
 ## and bush with its wear and the player's marks, every building with its stage, workers, pile stock,
 ## farm growth and Town Hall level, every meeple with its colour and workplace, the drops on the
-## ground, the food stock, the game speed, the camera and the one-time tips already shown. A building
-## being moved keeps both halves: the old one coming down with what is left in it, and the new site.
+## ground, every road with its kind, the food stock, the game speed, the camera and the one-time tips
+## already shown. A building being moved keeps both halves: the old one coming down with what is left in it, and the new site.
 ## Builders keep their hauls and store trips, with what they carry. Other jobs start again: a marked tree or a
 ## worker's task goes back to the nearest meeple, which is nearly always the one that was on it.
 ##
@@ -18,6 +18,8 @@ const PATH := "user://savegame.dat"
 ## Bump when the saved data changes shape. An older save is not loaded.
 const VERSION := 1
 const AUTO_SAVE_SECONDS := {"Every 5 min": 300.0, "Every 10 min": 600.0}
+## The road a save from before roads had kinds laid everywhere: its roads were a plain list of coords.
+const DIRT_PATH := "res://assets/Scenes/Buildings/dirt_path.tscn"
 
 ## Where the save goes. Tests point it somewhere else.
 var path := PATH
@@ -155,7 +157,7 @@ func _gather(grid: Grid) -> Dictionary:
 		"speed": GameState.speed_index(),
 		"tips": GameState.tips_shown(),
 		"standing": [],
-		"roads": grid.road_coords(),
+		"roads": grid.saved_roads(),
 		"buildings": [],
 		"meeples": [],
 		"drops": [],
@@ -302,8 +304,7 @@ func restore_world(grid: Grid) -> void:
 	_restoring = true
 	for entry in data.get("standing", []):
 		_restore_standing(grid, entry)
-	for coords in data.get("roads", []):
-		grid.restore_road(coords)
+	_restore_roads(grid, data.get("roads", {}))
 	var buildings: Array = []
 	for entry in data.get("buildings", []):
 		buildings.append(_restore_building(grid, entry, buildings))
@@ -335,6 +336,20 @@ func restore_world(grid: Grid) -> void:
 	Inventory.mark_changed()
 	if data.has("camera"):
 		_restore_camera.call_deferred(data["camera"])
+
+
+## Puts back the roads: the coords of each by the path of its kind's scene. A kind whose scene is gone is left out.
+func _restore_roads(grid: Grid, roads: Variant) -> void:
+	if roads is Array:
+		roads = {DIRT_PATH: roads}
+	for path: String in roads:
+		if not ResourceLoader.exists(path):
+			continue
+		var kind := grid.road_kind(load(path))
+		if kind < 0:
+			continue
+		for coords: Vector2i in roads[path]:
+			grid.restore_road(coords, kind)
 
 
 func _restore_standing(grid: Grid, entry: Dictionary) -> void:

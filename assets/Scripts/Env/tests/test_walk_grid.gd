@@ -248,3 +248,32 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 			inside += 1
 	check_eq(inside, 0, "the meeple does not walk over a hut put across a later leg")
 	check(meeple.has_arrived(), "the meeple still gets there")
+
+
+func test_a_trip_takes_the_faster_of_two_roads() -> void:
+	await _set_up(44)
+	var walk := _grid.walk
+	walk.add_road_kind(1.5, 1.1)
+	walk.add_road_kind(3.0, 1.0)
+	var from := _grid.at(5, 10).position
+	var to := _grid.at(35, 10).position
+	var away := 3 * WalkGrid.CELL_SIZE.y * walk._scale.y
+	# A ring of road: a slow and a fast road the same length, one above the trip and one below, joined
+	# at both ends. Then the same with the two swapped.
+	for fast_row in [6, 14]:
+		for y in range(7, 14):
+			walk.set_road(Vector2i(5, y), 0)
+			walk.set_road(Vector2i(35, y), 0)
+		for x in range(5, 36):
+			walk.set_road(Vector2i(x, 6), 1 if fast_row == 6 else 0)
+			walk.set_road(Vector2i(x, 14), 1 if fast_row == 14 else 0)
+		var route := walk.find_route(from, to)
+		var points : PackedVector2Array = route["points"]
+		var road : PackedByteArray = route["road"]
+		var went_up := false
+		var went_down := false
+		for point in points:
+			went_up = went_up or point.y < from.y - away
+			went_down = went_down or point.y > from.y + away
+		check(road.has(2), "the trip walks part of the way on the fast road, row %d" % fast_row)
+		check_eq([went_up, went_down], [fast_row == 6, fast_row == 14], "the trip goes round by the fast road, row %d" % fast_row)

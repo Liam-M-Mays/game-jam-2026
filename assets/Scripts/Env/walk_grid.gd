@@ -11,7 +11,8 @@ class_name WalkGrid
 ##
 ## A trip walks straight when nothing is in the way. Otherwise it is searched on the fine cells and
 ## pulled straight wherever the line is clear. A long trip goes by road when walking to the road,
-## along it and off it is about as quick as walking straight. Roads are a small graph of their own.
+## along it and off it is about as quick as walking straight. Each kind of road has its own speed and
+## prefer (see Road). Roads are a small graph of their own, where a faster road costs less.
 ##
 ## The maths here is in art pixels. The public functions take and give Grid's space, which is art
 ## pixels times the cell scale.
@@ -44,10 +45,14 @@ const NOWHERE := Vector2i(-1000000, -1000000)
 ## walk area that comes or goes. It takes a few milliseconds there.
 const SMALL_WORLD := 200000
 
-## How much faster a meeple walks on a road. Grid sets it from MeepleLook.
-var road_speed := 1.5
-## A trip takes the roads when going by road takes at most this many times as long as walking straight.
-var road_prefer := 1.1
+## How many times faster a meeple walks on a leg of a route, by the leg's road byte: 1 off the roads,
+## then the speed of each kind of road, kind 0 first. A meeple keeps a reference to read as it walks.
+var leg_speeds := PackedFloat32Array([1.0])
+## The prefer of each kind of road, by road byte, as leg_speeds.
+var _prefers := PackedFloat32Array([1.0])
+## The speed of the fastest kind of road, and the largest prefer of any kind.
+var _fastest := 1.0
+var _most_prefer := 1.0
 
 var _scale := Vector2.ONE
 var _grid_size := 0
@@ -61,7 +66,7 @@ var _h := 0
 var _solid := PackedByteArray()
 ## One byte per fine cell: 1 when off the world.
 var _off := PackedByteArray()
-## One byte per fine cell: 1 on a road.
+## One byte per fine cell: 0 off the roads, else 1 + the kind of road on it. Legs of a route carry the same byte.
 var _road := PackedByteArray()
 ## The solid fine cells of each walk area, by the instance id of its building.
 var _bases : Dictionary[int, Array] = {}
@@ -202,25 +207,42 @@ func base_box(obj : GridObject) -> Rect2:
 	var corner := ORIGIN + Vector2(ids.position) * STEP
 	return Rect2(corner * _scale, Vector2(ids.size) * STEP * _scale)
 
-## Lays or takes up the road on the cell at `coords`.
-func set_road(coords : Vector2i, on : bool) -> void:
+## Adds a kind of road whose meeples walk `speed` times faster and go `prefer` times as long to use it.
+## Kinds are numbered from 0 in the order they are added. Grid adds each kind the first time it is used.
+func add_road_kind(speed : float, prefer : float) -> void:
+	leg_speeds.append(speed)
+	_prefers.append(prefer)
+	_most_prefer = maxf(_most_prefer, prefer)
+	var fastest := speed if leg_speeds.size() == 2 else maxf(_fastest, speed)
+	if fastest == _fastest:
+		return
+	_fastest = fastest
+	for id in _road_graph.get_point_ids():
+		_road_graph.set_point_weight_scale(id, _road_weight(_road_graph.get_point_position(id)))
+
+## Lays a road of kind `kind` on the cell at `coords`, or takes its road up when `kind` is -1.
+func set_road(coords : Vector2i, kind : int) -> void:
 	var at := _anchor(coords)
 	var ids := _box_ids(Rect2(at + ORIGIN, CELL_SIZE))
 	for j in range(ids.position.y, ids.end.y):
 		for i in range(ids.position.x, ids.end.x):
 			if _inside(Vector2i(i, j)):
-				_road[_index(Vector2i(i, j))] = 1 if on else 0
+				_road[_index(Vector2i(i, j))] = kind + 1
+	var on := kind >= 0
 	var id := _road_id(coords)
 	var bucket := Vector2i(floori(coords.x / float(ROAD_BUCKET)), floori(coords.y / float(ROAD_BUCKET)))
-	if on and not _road_graph.has_point(id):
-		_road_graph.add_point(id, at)
+	if on and _road_graph.has_point(id):
+		_road_graph.set_point_weight_scale(id, _road_weight(at))
+		return
+	if on:
+		_road_graph.add_point(id, at, _road_weight(at))
 		for link in ROAD_LINKS:
 			if _has_road(coords + link):
 				_road_graph.connect_points(id, _road_id(coords + link))
 		if not _road_buckets.has(bucket):
 			_road_buckets[bucket] = []
 		_road_buckets[bucket].append(coords)
-	elif not on and _road_graph.has_point(id):
+	elif _road_graph.has_point(id):
 		_road_graph.remove_point(id)
 		_road_buckets[bucket].erase(coords)
 		if _road_buckets[bucket].is_empty():
@@ -277,13 +299,14 @@ func may_take_road(from : Vector2, to : Vector2) -> bool:
 func clear_line(from : Vector2, to : Vector2) -> bool:
 	return _los(from / _scale, to / _scale)
 
-## True when the line from `from` to `to`, in Grid's space, stays on a road the whole way.
-func on_road(from : Vector2, to : Vector2) -> bool:
-	return _on_road(from / _scale, to / _scale)
+## The road byte of the line from `from` to `to`, in Grid's space: 0 when it leaves the roads, else 1 +
+## the kind of road on it that meeples walk slowest on. See leg_speeds.
+func road_on_line(from : Vector2, to : Vector2) -> int:
+	return _road_on_line(from / _scale, to / _scale)
 
 ## The way from `from` to `to`, in Grid's space: `points` to walk to in turn, the last one where the
-## meeple stops, and for each, `road` 1 when the way to it is along a road. When `to` cannot be reached
-## from `from`, the way is straight to `to`, as before meeples found their way.
+## meeple stops, and for each, `road` the road byte of the way to it (see road_on_line). When `to`
+## cannot be reached from `from`, the way is straight to `to`, as before meeples found their way.
 func find_route(from : Vector2, to : Vector2) -> Dictionary:
 	var a := from / _scale
 	var b := to / _scale
@@ -322,7 +345,9 @@ func _los(a : Vector2, b : Vector2) -> bool:
 # ------------------------------------------------------------------------------------------------ routes
 
 ## The road cells where a trip from `from` to `to`, in art pixels, would join and leave the roads,
-## when going by road might be quicker than walking straight. Empty otherwise.
+## when going by road might be quicker than walking straight. Empty otherwise. It guesses the way along
+## the roads as straight, on the fastest road, with the largest prefer, so it never turns down a road
+## trip that _road_route would take.
 func _road_ends(from : Vector2, to : Vector2) -> Array[Vector2i]:
 	var direct := from.distance_to(to)
 	if direct < ROAD_MIN_TRIP * CELL_LENGTH or _road_buckets.is_empty():
@@ -338,37 +363,53 @@ func _road_ends(from : Vector2, to : Vector2) -> Array[Vector2i]:
 	if _road_groups[enter] != _road_groups[leave]:
 		return []
 	var off_road := from.distance_to(_anchor(enter)) + _anchor(leave).distance_to(to)
-	if off_road + _anchor(enter).distance_to(_anchor(leave)) / road_speed > direct * road_prefer:
+	if off_road + _anchor(enter).distance_to(_anchor(leave)) / _fastest > direct * _most_prefer:
 		return []
 	return [enter, leave]
 
+## Adds the way from `from` to `to` by road to `points` and `road`, in art pixels, and returns true, when
+## it takes at most `prefer` times as long as walking straight. `prefer` is the largest of the kinds the
+## way uses, so a road that meeples go out of their way for draws them even onto a joining road.
+## A piece of road counts at the speed of the road cell it goes to.
 func _road_route(from : Vector2, to : Vector2, points : PackedVector2Array, road : PackedByteArray) -> bool:
 	var ends := _road_ends(from, to)
 	if ends.is_empty():
 		return false
+	# The faster roads cost less in the graph (see _road_weight), so this is the quickest way along them.
 	var along := _road_graph.get_point_path(_road_id(ends[0]), _road_id(ends[1]))
 	if along.size() < 2:
 		return false
-	var length := 0.0
-	for i in range(1, along.size()):
-		length += along[i - 1].distance_to(along[i])
+	var kinds := PackedByteArray()
+	kinds.resize(along.size())
+	var time := 0.0
+	var prefer := 1.0
+	for i in range(along.size()):
+		kinds[i] = _road[_index(_cell(along[i]))]
+		prefer = maxf(prefer, _prefers[kinds[i]])
+		if i > 0:
+			time += along[i - 1].distance_to(along[i]) / leg_speeds[kinds[i]]
 	var off_road := from.distance_to(_anchor(ends[0])) + _anchor(ends[1]).distance_to(to)
-	if off_road + length / road_speed > from.distance_to(to) * road_prefer:
+	if off_road + time > from.distance_to(to) * prefer:
 		return false
 	_fine_route(from, along[0], points, road)
-	# Keep the road's corners, then go straight wherever the line stays on the road.
-	var corners := PackedVector2Array([along[0]])
+	# Keep the road's corners, then go straight wherever the line stays on the road. Each leg counts
+	# as the slowest road it goes along.
+	var corners := PackedInt32Array([0])
 	for i in range(1, along.size() - 1):
 		if along[i] - along[i - 1] != along[i + 1] - along[i]:
-			corners.append(along[i])
-	corners.append(along[along.size() - 1])
+			corners.append(i)
+	corners.append(along.size() - 1)
 	var a := 0
 	while a < corners.size() - 1:
 		var q := a + 1
-		while q + 1 < corners.size() and _on_road(corners[a], corners[q + 1]):
+		while q + 1 < corners.size() and _road_on_line(along[corners[a]], along[corners[q + 1]]) != 0:
 			q += 1
-		points.append(corners[q])
-		road.append(1)
+		var slowest := kinds[corners[a] + 1]
+		for i in range(corners[a] + 2, corners[q] + 1):
+			if leg_speeds[kinds[i]] < leg_speeds[slowest]:
+				slowest = kinds[i]
+		points.append(along[corners[q]])
+		road.append(slowest)
 		a = q
 	_fine_route(along[along.size() - 1], to, points, road)
 	return true
@@ -426,22 +467,32 @@ func _farthest_in_sight(way : PackedVector2Array, a : int) -> int:
 
 func _add_leg(from : Vector2, to : Vector2, points : PackedVector2Array, road : PackedByteArray) -> void:
 	points.append(to)
-	road.append(1 if _on_road(from, to) else 0)
+	road.append(_road_on_line(from, to))
 
-## True when the line from `a` to `b`, in art pixels, stays on road fine cells.
-func _on_road(a : Vector2, b : Vector2) -> bool:
+## The road byte of the line from `a` to `b`, in art pixels: 0 when it leaves the road fine cells, else
+## 1 + the kind of road on it that meeples walk slowest on.
+func _road_on_line(a : Vector2, b : Vector2) -> int:
 	var fa := (a - ORIGIN) / STEP
 	var fb := (b - ORIGIN) / STEP
 	var start := Vector2i(floori(fa.x), floori(fa.y))
 	var end := Vector2i(floori(fb.x), floori(fb.y))
-	if not _inside(start) or not _inside(end) or _road[_index(start)] == 0 or _road[_index(end)] == 0:
-		return false
+	if not _inside(start) or not _inside(end):
+		return 0
+	var slowest := _road[_index(start)]
+	var last := _road[_index(end)]
+	if slowest == 0 or last == 0:
+		return 0
+	if leg_speeds[last] < leg_speeds[slowest]:
+		slowest = last
 	var d := fb - fa
 	var n := ceili(maxf(absf(d.x), absf(d.y)))
 	for k in range(1, n):
-		if _road[(floori(fa.x + d.x * k / n) - _i0) + (floori(fa.y + d.y * k / n) - _j0) * _w] == 0:
-			return false
-	return true
+		var here := _road[(floori(fa.x + d.x * k / n) - _i0) + (floori(fa.y + d.y * k / n) - _j0) * _w]
+		if here == 0:
+			return 0
+		if here != slowest and leg_speeds[here] < leg_speeds[slowest]:
+			slowest = here
+	return slowest
 
 ## The road cell nearest `at`, within ROAD_REACH cells, or NOWHERE.
 func _nearest_road(at : Vector2) -> Vector2i:
@@ -582,6 +633,12 @@ func _anchor(coords : Vector2i) -> Vector2:
 
 func _road_id(coords : Vector2i) -> int:
 	return coords.x + coords.y * _grid_size
+
+## The cost of each step onto the road at `at`, in art pixels, in the road graph: the fastest road's speed
+## over this road's speed. Never below 1, so the search stays exact, and the cost of a way is its
+## time times the fastest speed.
+func _road_weight(at : Vector2) -> float:
+	return _fastest / leg_speeds[_road[_index(_cell(at))]]
 
 ## True when the cell at `coords` has a road. A cell off the grid has none, though its id may be another cell's.
 func _has_road(coords : Vector2i) -> bool:
