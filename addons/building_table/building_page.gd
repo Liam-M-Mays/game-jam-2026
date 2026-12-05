@@ -2,9 +2,10 @@
 extends VBoxContainer
 ## The Building details tab, in Game data in the editor's bottom panel: one building, with its pictures.
 ##
-## It edits the name and text, the game rules, the sprite sheet, and the cost of each stage under that
-## stage's picture. The stages are on the left, in rows that wrap, and the name, rules and sprite sheet on
-## the right. Each side scrolls by itself. Every edit is saved to the scene straight away, the
+## It edits the name and text, the game rules, the values only this kind of building has,
+## the sprite sheet, and the cost of each stage under that stage's picture. The stages are on the left, in
+## rows that wrap, and the rest on the right. Rows a building does not use are left out, like a road's
+## workers and stages. Each side scrolls by itself. Every edit is saved to the scene straight away, the
 ## line at the top says what was saved, and Undo puts the last one back. Warnings show in the part of the
 ## page they are about.
 
@@ -160,7 +161,16 @@ func _layout_of(facts) -> String:
 		return "none"
 	return str([facts.path, facts.stages, _kinds(), facts.texture, facts.icon, facts.hframes, facts.vframes,
 		facts.region_enabled, facts.reverse_frames, facts.stage_shared, facts.is_storage, facts.holds,
-		facts.min_to_start.keys(), facts.meeples_required.size()])
+		facts.min_to_start.keys(), facts.meeples_required.size(), facts.unused, _special_layout(facts),
+		facts.footprint, facts.depth])
+
+
+## The names, types and ranges of the special values, which decide their boxes. Their values do not.
+static func _special_layout(facts) -> Array:
+	var layout := []
+	for entry in facts.special:
+		layout.append([entry.name, entry.type, entry.hint, entry.hint_string])
+	return layout
 
 
 ## The cost kinds the stages show: the ones this building uses, and any added with "Add a cost".
@@ -182,15 +192,18 @@ func _rebuild() -> void:
 		child.queue_free()
 	_bound.clear()
 	_warning_boxes.clear()
+	_total_label = null
 	if _facts == null:
 		var empty := Label.new()
 		empty.text = "No building scenes in %s." % Files.FOLDER
 		_body.add_child(empty)
 		return
-	_column(true).add_child(_stages_part())
+	_column(true).add_child(_picture_part() if _facts.unused.has("frames") else _stages_part())
 	var side := _column(false)
 	side.add_child(_about_part())
 	side.add_child(_rules_part())
+	if not _facts.special.is_empty():
+		side.add_child(_special_part())
 	side.add_child(_sheet_part())
 	_restore_focus.call_deferred(focused)
 
@@ -204,12 +217,19 @@ func _update_values() -> void:
 		if control is SpinBox:
 			if not control.get_line_edit().has_focus():
 				control.set_value_no_signal(value)
-				control.get_line_edit().text = str(value)
+				control.get_line_edit().text = String.num(control.value, step_decimals(control.step))
 		elif control is CheckBox:
 			control.set_pressed_no_signal(value)
 		elif control is LineEdit or control is TextEdit:
 			if not control.has_focus() and control.text != value:
 				control.text = value
+		elif control is OptionButton:
+			control.select(control.get_item_index(value))
+		elif control is ColorPickerButton:
+			control.color = value
+		elif control is Label:
+			control.text = value
+
 	for entry in _warning_boxes:
 		_fill_warnings(entry[0], entry[1])
 	if _total_label != null:
@@ -265,9 +285,12 @@ func _about_part() -> Control:
 	var preview := _picture(_menu_icon(), 48.0)
 	preview.tooltip_text = "How the build menu button looks."
 	icon_row.add_child(preview)
-	var icon_picker := _texture_picker(_facts.icon, "icon_texture", "menu icon")
-	icon_picker.tooltip_text = "The picture on the build menu button. Empty uses the finished stage from the sprite sheet."
-	icon_row.add_child(icon_picker)
+	if _facts.unused.has("icon_texture"):
+		preview.tooltip_text += " A road's button always shows a piece of its art, in its tint."
+	else:
+		var icon_picker := _texture_picker(_facts.icon, "icon_texture", "menu icon")
+		icon_picker.tooltip_text = "The picture on the build menu button. Empty uses the finished stage from the sprite sheet."
+		icon_row.add_child(icon_picker)
 	_row(box, "Menu icon", icon_row)
 	return box.get_meta("part")
 
@@ -287,15 +310,17 @@ func _rules_part() -> Control:
 		queue_refresh())
 	_bind(menu, "menu", func() -> bool: return _facts.in_menu)
 	grid.add_child(menu)
-	var blueprint := CheckBox.new()
-	blueprint.text = "Ghost of next stage"
-	blueprint.tooltip_text = "While it is built, show the next stage as a see-through ghost behind it."
-	blueprint.toggled.connect(func(on : bool) -> void: _save_check(blueprint.text, "show_blueprint", on))
-	_bind(blueprint, "show_blueprint", func() -> bool: return _facts.show_blueprint)
-	grid.add_child(blueprint)
-	if not _facts.is_town_hall:
-		_number(grid, "Unlocks at Town Hall level", "required_town_hall_level", 1, 10, func() -> int: return _facts.unlock,
-			"The Town Hall level the village needs before this can be built.")
+	if not _facts.unused.has("show_blueprint"):
+		var blueprint := CheckBox.new()
+		blueprint.text = "Ghost of next stage"
+		blueprint.tooltip_text = "While it is built, show the next stage as a see-through ghost behind it."
+		blueprint.toggled.connect(func(on : bool) -> void: _save_check(blueprint.text, "show_blueprint", on))
+		_bind(blueprint, "show_blueprint", func() -> bool: return _facts.show_blueprint)
+		grid.add_child(blueprint)
+	else:
+		grid.add_child(Control.new())
+	_number(grid, "Unlocks at Town Hall level", "required_town_hall_level", 1, 10, func() -> int: return _facts.unlock,
+		"The Town Hall level the village needs before this can be built.")
 	_number(grid, "Workers", "worker_slots", 0, 20, func() -> int: return _facts.workers,
 		"How many meeples work here once it is finished.")
 	_number(grid, "Width, in cells", "footprint", 1, 4, func() -> int: return _facts.footprint,
@@ -496,6 +521,157 @@ func _stage_card(stage : int, kinds : Array[String]) -> Control:
 	return panel
 
 
+## The values only this kind of building has: the ones its script adds to Building. Numbers, ticks, text,
+## choices and colours can be changed here. The rest, like scenes and lists, are shown as they are; Open scene
+## changes them in the Inspector.
+func _special_part() -> Control:
+	var title := "%s values" % _facts.script_name.capitalize() if _facts.script_name != "" else "Special values"
+	var box := _part(title, "")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for index in _facts.special.size():
+		var entry : Dictionary = _facts.special[index]
+		var control := _special_control(entry, index)
+		var tip : String = entry.tip if entry.tip != "" else "The %s value of %s." % [String(entry.name).replace("_", " "), _facts.name]
+		control.tooltip_text = tip if control.tooltip_text == "" else tip + " " + control.tooltip_text
+		_grid_row(grid, entry.title, control)
+	return box.get_meta("part")
+
+
+## The box that shows and edits special value [param index] of the building, as its type needs.
+func _special_control(entry : Dictionary, index : int) -> Control:
+	var value_of := func() -> Variant: return _facts.special[index].value if index < _facts.special.size() else null
+	var what : String = entry.title
+	var property : String = entry.name
+	match int(entry.type):
+		TYPE_INT, TYPE_FLOAT:
+			if entry.type == TYPE_INT and entry.hint == PROPERTY_HINT_ENUM:
+				var choice := OptionButton.new()
+				for item in _enum_items(entry.hint_string):
+					choice.add_item(item[0], item[1])
+				choice.select(choice.get_item_index(entry.value))
+				choice.item_selected.connect(func(at : int) -> void:
+					_save("%s = %s" % [what, choice.get_item_text(at)], func(root : Node) -> void: root.set(property, choice.get_item_id(at))))
+				_bind(choice, "special_" + property, value_of)
+				return choice
+			var spin := _value_spin(entry)
+			spin.set_value_no_signal(entry.value)
+			_bind(spin, "special_" + property, value_of)
+			var whole : bool = entry.type == TYPE_INT
+			spin.value_changed.connect(func(value : float) -> void:
+				var saved_value : Variant = int(value) if whole else value
+				_save("%s = %s" % [what, String.num(value, step_decimals(spin.step))], func(root : Node) -> void: root.set(property, saved_value)))
+			return spin
+		TYPE_BOOL:
+			var check := CheckBox.new()
+			check.text = "On"
+			check.button_pressed = entry.value
+			check.toggled.connect(func(on : bool) -> void: _save_check(what, property, on))
+			_bind(check, "special_" + property, value_of)
+			return check
+		TYPE_STRING, TYPE_STRING_NAME:
+			var line := LineEdit.new()
+			line.text = str(entry.value)
+			line.text_submitted.connect(func(_text : String) -> void: line.release_focus())
+			line.focus_exited.connect(func() -> void:
+				if line.text != str(value_of.call()):
+					var typed := line.text
+					_save("%s = %s" % [what, typed], func(root : Node) -> void: root.set(property, typed)))
+			_bind(line, "special_" + property, func() -> String: return str(value_of.call()))
+			return line
+		TYPE_COLOR:
+			var picker := ColorPickerButton.new()
+			picker.color = entry.value
+			picker.custom_minimum_size = Vector2(80, 0) * _scale
+			picker.tooltip_text = "Click to pick a colour. It is saved when the picker closes."
+			picker.popup_closed.connect(func() -> void:
+				if picker.color != value_of.call():
+					var picked := picker.color
+					_save("%s = #%s" % [what, picked.to_html(false)], func(root : Node) -> void: root.set(property, picked)))
+			_bind(picker, "special_" + property, value_of)
+			return picker
+	var label := Label.new()
+	label.text = _value_text(entry.value)
+	label.modulate = DIM
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 120 * _scale
+	label.tooltip_text = "Change it in the Inspector: Open scene, then pick the root node."
+	_bind(label, "special_" + property, func() -> String: return _value_text(value_of.call()))
+	return label
+
+
+## A number box for a special value, with the range and step its @export_range gives, if any.
+func _value_spin(entry : Dictionary) -> SpinBox:
+	var spin := SpinBox.new()
+	spin.select_all_on_focus = true
+	spin.custom_minimum_size.x = 80 * _scale
+	var whole : bool = entry.type == TYPE_INT
+	spin.step = 1.0 if whole else 0.01
+	spin.rounded = whole
+	spin.min_value = minf(0.0, float(entry.value))
+	spin.max_value = 9999.0
+	spin.allow_greater = true
+	var parts : PackedStringArray = String(entry.hint_string).split(",")
+	if entry.hint == PROPERTY_HINT_RANGE and parts.size() >= 2:
+		spin.min_value = parts[0].to_float()
+		spin.max_value = parts[1].to_float()
+		spin.allow_greater = parts.has("or_greater")
+		spin.allow_lesser = parts.has("or_less")
+		if parts.size() >= 3 and parts[2].is_valid_float():
+			spin.step = parts[2].to_float()
+	return spin
+
+
+## The choices of an enum hint like "Small,Big:5", as [text, value] pairs.
+static func _enum_items(hint_string : String) -> Array:
+	var items := []
+	var next := 0
+	for part in hint_string.split(","):
+		var pieces := part.split(":")
+		if pieces.size() > 1:
+			next = pieces[1].to_int()
+		items.append([pieces[0], next])
+		next += 1
+	return items
+
+
+## A special value as short text: a scene or picture by its file, a node by its name, a list by its length.
+static func _value_text(value : Variant) -> String:
+	if value is Resource:
+		return value.resource_path.get_file() if value.resource_path != "" else value.get_class()
+	if value is NodePath:
+		return "the node %s" % value if not value.is_empty() else "none"
+	if value is Array or value is Dictionary:
+		if value.is_empty():
+			return "none"
+		var shown := str(value.slice(0, 3) if value is Array else value.keys().slice(0, 3)).trim_prefix("[").trim_suffix("]")
+		return "%d: %s%s" % [value.size(), shown, ", ..." if value.size() > 3 else ""]
+	if value is float:
+		return String.num(value, 2)
+	if value is Color:
+		return "#" + value.to_html(false)
+	return str(value)
+
+
+## The picture of a building that has no stages, like a road: it is laid at once and is free.
+func _picture_part() -> Control:
+	var box := _part("Picture", Facts.ABOUT_STAGES)
+	_crop = _stage_crop()
+	var picture := _picture(_stage_picture(_facts.stages - 1), PICTURE_HEIGHT)
+	picture.tooltip_text = "The part of the sheet it is drawn from."
+	box.add_child(picture)
+	var note := Label.new()
+	note.text = "Laid at once and free, so it has no build stages or costs."
+	note.modulate = DIM
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.mouse_filter = Control.MOUSE_FILTER_PASS
+	note.tooltip_text = "A %s is laid by dragging over cells in the game." % _facts.script_name.to_lower() if _facts.script_name != "" else "It is laid by dragging over cells in the game."
+	box.add_child(note)
+	return box.get_meta("part")
+
+
 # --- Small builders ---
 
 
@@ -563,7 +739,10 @@ func _grid_row(grid : GridContainer, text : String, control : Control) -> void:
 
 
 ## A number box in [param grid] that saves [param property] when it changes.
+## A building that does not use [param property] gets no box.
 func _number(grid : GridContainer, text : String, property : String, low : int, high : int, value_of : Callable, tip : String) -> void:
+	if _facts.unused.has(property):
+		return
 	var spin := _spin(low, high, value_of, property)
 	spin.tooltip_text = tip
 	spin.value_changed.connect(func(value : float) -> void:
@@ -600,15 +779,17 @@ func _texture_picker(current : Texture2D, property : String, what : String) -> E
 	return picker
 
 
-## A crisp picture, [param height] tall before the editor's scale, with whole-pixel zoom.
+## A crisp picture, [param height] tall before the editor's scale, with whole-pixel zoom. A wide one, like a
+## road's, is kept to three times as wide as that.
 func _picture(texture : Texture2D, height : float) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.modulate = _facts.tint
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var size := texture.get_size() if texture != null else Vector2(16, 16)
-	var zoom := maxf(1.0, floorf(height * _scale / maxf(size.y, 1.0)))
+	var zoom := maxf(1.0, floorf(minf(height * _scale / maxf(size.y, 1.0), 3.0 * height * _scale / maxf(size.x, 1.0))))
 	rect.custom_minimum_size = Vector2(maxf(size.x * zoom, 64 * _scale), size.y * zoom)
 	return rect
 
@@ -641,8 +822,13 @@ func _stage_crop() -> Rect2:
 	return Rect2(bounds)
 
 
-## What the build menu button shows: the icon, or the finished stage.
+## What the build menu button shows: the icon, or the finished stage. A road shows a piece of its art, as Road.icon does.
 func _menu_icon() -> Texture2D:
+	if _facts.is_road and _facts.texture != null:
+		var piece := AtlasTexture.new()
+		piece.atlas = _facts.texture
+		piece.region = Rect2(Road.ICON_REGION)
+		return piece
 	if _facts.icon != null:
 		return _facts.icon
 	return _stage_picture(_facts.stages - 1) if _facts.stages > 0 else null

@@ -1,6 +1,7 @@
 extends GameTest
 ## #33: the editor cannot run the building scripts, so the building tabs work out a building's name, stages,
-## costs and capacity from its scene. These tests check that they get the same answers as the game.
+## costs, capacity and special values from its scene. These tests check that they get the same
+## answers as the game.
 
 const Facts := preload("res://addons/building_table/building_facts.gd")
 const Files := preload("res://addons/building_table/building_files.gd")
@@ -52,3 +53,30 @@ func test_a_shared_stage_cost_changes_for_every_stage_until_one_gets_its_own() -
 	check_eq(root.frames[0].costs, {"wood": 2}, "a stage that still shares")
 	check_eq(root.costs, {"wood": 11}, "the total")
 	root.free()
+
+
+func test_the_tabs_list_the_values_only_a_kind_of_building_has() -> void:
+	var road = _facts_of("res://assets/Scenes/Buildings/dirt_path.tscn")
+	check_eq(_special_names(road), ["speed", "prefer", "tint"], "a road's own values")
+	check_eq(road.special[0].value, 1.5, "the dirt path's speed")
+	check(road.unused.has("worker_slots") and road.unused.has("frames"), "a road has no workers or stages")
+	check(road.warnings.is_empty(), "the dirt path has no warnings: %s" % [road.warnings])
+	var pile = _facts_of("res://assets/Scenes/Buildings/wood_pile.tscn")
+	check_eq(_special_names(pile), ["kind"], "a pile's Holds has its own row, so it is not listed twice")
+	var hall = _facts_of("res://assets/Scenes/Buildings/town_hall.tscn")
+	check_eq(_special_names(hall), ["meeple_capacity", "meeples_when_finished"], "the Town Hall's values, from Hut too")
+	check_eq(_special_names(_facts_of("res://assets/Scenes/Buildings/statue.tscn")), [], "a plain building has none")
+
+
+func _facts_of(path : String):
+	var root : Node = load(path).instantiate()
+	var facts = Facts.read(path, root, true, 0)
+	root.free()
+	return facts
+
+
+func _special_names(facts) -> Array:
+	var names := []
+	for entry in facts.special:
+		names.append(entry.name)
+	return names

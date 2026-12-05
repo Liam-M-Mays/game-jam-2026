@@ -3,7 +3,8 @@ extends VBoxContainer
 ## The Buildings tab, in Game data in the editor's bottom panel: one row per building scene, to compare them all.
 ##
 ## It edits a building's numbers and whether it is in the build menu, and shows its total cost and warnings.
-## Every edit is saved to the scene file straight away. The Building details tab edits one building's
+## The Special column sums up the values only that kind of building has, like a road's speed. A cell a
+## building does not use, like a road's workers, is left empty. Every edit is saved to the scene file straight away. The Building details tab edits one building's
 ## pictures, stages and text: pick a row and press Edit details, or double-click the row.
 
 ## The row of [param path] was picked.
@@ -116,7 +117,7 @@ func _columns() -> Array[String]:
 	var titles : Array[String] = ["Building", "Menu"]
 	for number in NUMBERS:
 		titles.append(number.title)
-	titles.append_array(["Stages", "Holds"])
+	titles.append_array(["Stages", "Holds", "Special"])
 	titles.append_array(_kinds)
 	titles.append_array(["Total", "Warnings"])
 	return titles
@@ -130,7 +131,7 @@ func _fill_table() -> void:
 	for column in titles.size():
 		_table.set_column_title(column, titles[column])
 		_table.set_column_expand(column, column == titles.size() - 1)
-		var width := 140 if column == 0 else 76 if titles[column] == "Holds" else 52
+		var width := 140 if column == 0 else 160 if titles[column] == "Special" else 76 if titles[column] == "Holds" else 52
 		_table.set_column_custom_minimum_width(column, int(width * scale))
 	_table.set_column_title_tooltip_text(0, "The name players see. Double-click a row to edit it in Building details.")
 	_table.set_column_title_tooltip_text(1, "Ticked: it is in the game's build menu.")
@@ -139,7 +140,8 @@ func _fill_table() -> void:
 	var title_column := 2 + NUMBERS.size()
 	_table.set_column_title_tooltip_text(title_column, "How many stages it is built in. Change them in Building details.")
 	_table.set_column_title_tooltip_text(title_column + 1, "Storage: drops it holds. Town Hall: its top level.")
-	title_column += 2
+	_table.set_column_title_tooltip_text(title_column + 2, "Values only this kind of building has, like a road's speed. Change them in Building details.")
+	title_column += 3
 	for kind in _kinds:
 		_table.set_column_title_tooltip_text(title_column, "The %s all its stages cost together. Change it per stage in Building details." % kind)
 		title_column += 1
@@ -158,12 +160,19 @@ func _fill_table() -> void:
 		row.set_tooltip_text(1, "The Town Hall is placed at the start, so it is never in the menu." if facts.is_town_hall else "Tick to put it in the build menu.")
 		var values := [facts.unlock, facts.workers, facts.footprint, facts.depth, facts.max_hauls]
 		for index in NUMBERS.size():
+			if facts.unused.has(NUMBERS[index].property):
+				row.set_tooltip_text(2 + index, "%s does not use this." % facts.name)
+				continue
 			_set_number(row, 2 + index, values[index], NUMBERS[index].min, NUMBERS[index].max)
 			row.set_tooltip_text(2 + index, NUMBERS[index].tip)
 		var column := 2 + NUMBERS.size()
-		row.set_text(column, str(facts.stages))
-		row.set_tooltip_text(column, "Built in %d stages." % facts.stages)
-		row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
+		var staged : bool = not facts.unused.has("frames")
+		if staged:
+			row.set_text(column, str(facts.stages))
+			row.set_tooltip_text(column, "Built in %d stages." % facts.stages)
+			row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			row.set_tooltip_text(column, "Laid at once and free: no stages or costs.")
 		column += 1
 		if facts.is_storage:
 			_set_number(row, column, facts.holds, 0, MAX_COST)
@@ -172,14 +181,20 @@ func _fill_table() -> void:
 			row.set_text(column, "%d levels" % facts.holds)
 			row.set_tooltip_text(column, "The Town Hall has %d levels." % facts.holds)
 		column += 1
+		var special := _special_text(facts)
+		row.set_text(column, ", ".join(special))
+		row.set_tooltip_text(column, "\n".join(special) if not special.is_empty() else "Nothing only this kind of building has.")
+		column += 1
 		for kind in _kinds:
-			row.set_text(column, str(facts.totals.get(kind, 0)))
-			row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
-			row.set_tooltip_text(column, "%d %s over all stages." % [facts.totals.get(kind, 0), kind])
+			if staged:
+				row.set_text(column, str(facts.totals.get(kind, 0)))
+				row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
+				row.set_tooltip_text(column, "%d %s over all stages." % [facts.totals.get(kind, 0), kind])
 			column += 1
-		row.set_text(column, str(facts.total()))
-		row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
-		row.set_tooltip_text(column, "Everything together.")
+		if staged:
+			row.set_text(column, str(facts.total()))
+			row.set_text_alignment(column, HORIZONTAL_ALIGNMENT_CENTER)
+			row.set_tooltip_text(column, "Everything together.")
 		column += 1
 		if not facts.warnings.is_empty():
 			row.set_icon(0, warning_icon)
@@ -188,6 +203,18 @@ func _fill_table() -> void:
 			row.set_tooltip_text(column, "\n".join(facts.warnings))
 		if facts.path == _picked:
 			row.select(0)
+
+
+## The special values of [param facts] that read well as a number, a tick or a word, like "Speed 1.5".
+static func _special_text(facts) -> Array[String]:
+	var parts : Array[String] = []
+	for entry in facts.special:
+		var value : Variant = entry.value
+		if value is float:
+			parts.append("%s %s" % [entry.title, String.num(value, 2)])
+		elif value is int or value is bool or value is String or value is StringName:
+			parts.append("%s %s" % [entry.title, value])
+	return parts
 
 
 func _set_number(row : TreeItem, column : int, value : int, low : int, high : int) -> void:
