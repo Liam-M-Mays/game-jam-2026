@@ -342,12 +342,14 @@ func _make_new_building() -> void:
 	# name already reads as the typed name.
 	var wanted := typed if typed != Facts.name_from_file(to) else ""
 	error = Saver.change(to, func(root : Node) -> void: root.set("building_name", wanted))
-	_show_result(error, "Made %s from %s." % [typed, _new_from.get_item_text(_new_from.selected)])
+	_show_result(error, "Made %s from %s. Undo takes it back." % [typed, _new_from.get_item_text(_new_from.selected)])
+	# Undo moves the new file to the trash and, when it was added to the build menu, puts Build_Menu.gd back too.
+	Saver.forget()
 	if _new_in_menu.button_pressed and error == "":
 		error = Saver.set_in_menu(to, true)
 		if error != "":
 			_show_result("Made %s, but did not add it to the build menu: %s" % [typed, error], "")
-	Saver.forget()
+	Saver.remember_made(to)
 	Saver.update_undo_button(_undo)
 	saved.emit()
 	open_requested.emit(to)
