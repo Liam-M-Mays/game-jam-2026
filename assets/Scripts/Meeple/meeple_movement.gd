@@ -224,7 +224,7 @@ func add_way_lines(straight : PackedVector2Array, route : PackedVector2Array, ro
 		return
 	var from := position
 	for k in range(_path_i, _path.size()):
-		var lines := road if _path_road[k] == 1 else route
+		var lines := road if _path_road[k] != 0 else route
 		lines.append(from)
 		lines.append(_path[k])
 		from = _path[k]
@@ -249,7 +249,7 @@ func way_state() -> String:
 		return doing + " straight while it waits for a route"
 	if _path_i >= _path.size():
 		return doing + " straight, no route needed"
-	var on_road := " on a road" if _path_road[_path_i] == 1 else ""
+	var on_road := " on a road" if _path_road[_path_i] != 0 else ""
 	return "%s a route%s, %d of %d points left" % [doing, on_road, _path.size() - _path_i, _path.size()]
 
 ## Asks for a new way to the same target, after a building was put in the way.

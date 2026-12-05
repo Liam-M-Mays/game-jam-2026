@@ -4,7 +4,7 @@ class_name PathTools
 ##
 ## The ` key (left of 1) opens a panel with four views. Each view, and its text, stays on while the panel is closed.
 ## The panel hides while the game is paused, so it never covers the pause menu.
-## - Walk map: tints the fine cells of WalkGrid. Red on a building's base, brown on a road, dark off the world.
+## - Walk map: tints the fine cells of WalkGrid. Red on a building's walk area, brown on any kind of road, dark off the world.
 ## - All routes: draws the way ahead of every meeple on screen. See Meeple.add_way_lines.
 ## - Click a meeple: a left click on a meeple shows its way, its target and what it is doing.
 ## - Stats: the route queue and the time Grid spends on routes.
@@ -163,7 +163,7 @@ func _screen_pixel() -> float:
 func _view_rect() -> Rect2:
 	return get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 
-## Makes the walk map's textures again when a base or a road came or went since they were made.
+## Makes the walk map's textures again when a walk area or a road came or went since they were made.
 func _update_walk_map() -> void:
 	var walk := _grid.walk
 	if walk == null or walk.changes == _map_changes:
