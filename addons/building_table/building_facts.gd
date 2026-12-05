@@ -8,6 +8,10 @@ extends RefCounted
 
 const STORAGE_SCRIPT := "res://assets/Scripts/Buildings/storage.gd"
 const TOWN_HALL_SCRIPT := "res://assets/Scripts/Buildings/town_hall.gd"
+const ROAD_SCRIPT := "res://assets/Scripts/Buildings/road.gd"
+## The script every building extends. Its values, and those of the scripts under it, are the same for
+## every building, so the Building details tab has its own rows for them.
+const BUILDING_SCRIPT := "res://assets/Scripts/Buildings/building.gd"
 const FACTS_SCRIPT := "res://addons/building_table/building_facts.gd"
 const Files := preload("res://addons/building_table/building_files.gd")
 
@@ -15,6 +19,14 @@ const Files := preload("res://addons/building_table/building_files.gd")
 const ABOUT_SHEET := "sheet"
 const ABOUT_STAGES := "stages"
 const ABOUT_RULES := "rules"
+const ABOUT_WALK := "walk"
+const ABOUT_SPECIAL := "special"
+## Special values the tabs show in a richer row of their own: a pile's Holds and the Town Hall's meeple counts.
+const SHOWN_ELSEWHERE : Array[String] = ["max_items", "meeples_required"]
+## What a road does not use: it is free, laid at once by dragging, one cell at a time, and meeples walk over it.
+## Its menu button always shows a piece of its art (Road.icon), so it has no menu icon either.
+const ROAD_UNUSED : Array[String] = ["show_blueprint", "worker_slots", "footprint", "footprint_depth", "max_hauls",
+	"frames", "min_to_start", "walk_cells", "icon_texture"]
 
 var path := ""
 ## The name the player sees: building_name, or the file name when that is empty.
@@ -41,8 +53,26 @@ var max_hauls := 0
 var show_blueprint := true
 var is_storage := false
 var is_town_hall := false
+var is_road := false
+## The class name of the building's script, like "Road", or "" when it has none.
+var script_name := ""
+## The properties this building does not use, so the tabs leave their boxes out. "frames" stands for the
+## stages and their costs.
+var unused : Array[String] = []
+## The values the building's own script adds to Building, one dictionary each: "name", "title", "type",
+## "hint", "hint_string", "value" and "tip" (its ## comment, or "").
+var special : Array[Dictionary] = []
+## The fine cells meeples walk around (GridObject.walk_cells), counted from the first cell.
+var walk_cells : Array[Vector2i] = []
+## Where the picture is drawn from the first cell, in art pixels, as Sprite2D's offset and centered.
+var offset := Vector2.ZERO
+var centered := true
+## The colour a road's white art is drawn in. White for every other building.
+var tint := Color.WHITE
 ## A storage's capacity, or the Town Hall's top level. 0 for other buildings.
 var holds := 0
+## The kind a storage holds, like "wood". Empty for other buildings.
+var stores := ""
 var max_items := 0
 ## The Town Hall's meeple counts, one per upgrade.
 var meeples_required : Array[int] = []
@@ -53,7 +83,7 @@ var region_enabled := false
 var region_rect := Rect2()
 var reverse_frames := false
 var warnings : Array[String] = []
-## What each warning is about: ABOUT_SHEET, ABOUT_STAGES or ABOUT_RULES.
+## What each warning is about: one of the ABOUT_ topics.
 var warning_topics : Array[String] = []
 
 
@@ -171,6 +201,13 @@ func _read(root : Node, town_hall_levels : int) -> void:
 	var script : Script = root.get_script()
 	is_storage = _is_or_extends(script, STORAGE_SCRIPT)
 	is_town_hall = _is_or_extends(script, TOWN_HALL_SCRIPT)
+	is_road = _is_or_extends(script, ROAD_SCRIPT)
+	script_name = script.get_global_name() if script != null else ""
+	if is_road:
+		unused.assign(ROAD_UNUSED)
+		tint = root.get("tint")
+	elif is_town_hall:
+		unused.append("required_town_hall_level")
 	custom_name = root.get("building_name")
 	name = custom_name if custom_name != "" else file_name
 	description = root.get("description")
@@ -198,9 +235,14 @@ func _read(root : Node, town_hall_levels : int) -> void:
 	footprint = root.get("footprint")
 	depth = root.get("footprint_depth")
 	max_hauls = root.get("max_hauls")
+	walk_cells.assign(root.get("walk_cells"))
+	offset = root.get("offset")
+	centered = root.get("centered")
+	special = _special_values(root)
 	if is_storage:
 		max_items = root.get("max_items")
 		holds = max_items if max_items > 0 else hframes - stages
+		stores = root.get("kind")
 	elif is_town_hall:
 		holds = hframes - (stages - 1)
 		meeples_required.assign(root.get("meeples_required"))
@@ -234,6 +276,8 @@ func _warn(frames : Array, town_hall_levels : int) -> void:
 			_add(ABOUT_RULES, "Needs %s to start, but never costs %s." % [kind, kind])
 	if is_storage and holds < 1:
 		_add(ABOUT_RULES, "Holds nothing: the sheet has no fill pictures and Holds is 0.")
+	if is_storage and not carried.has(stores):
+		_add(ABOUT_SPECIAL, "Holds \"%s\", but meeples can only carry %s." % [stores, " and ".join(carried)])
 	if is_town_hall:
 		if meeples_required.size() < holds - 1:
 			_add(ABOUT_RULES, "Has %d levels but meeple counts for only %d upgrades." % [holds, meeples_required.size()])
@@ -241,11 +285,63 @@ func _warn(frames : Array, town_hall_levels : int) -> void:
 		_add(ABOUT_RULES, "Never unlocks: it needs Town Hall level %d, and the Town Hall stops at %d." % [unlock, town_hall_levels])
 	if not in_menu and not is_town_hall:
 		_add(ABOUT_RULES, "Not in the build menu.")
+	var off_footprint := 0
+	for cell in walk_cells:
+		if cell.x < 0 or cell.y < 0 or cell.x >= 2 * footprint or cell.y >= 2 * depth:
+			off_footprint += 1
+	if off_footprint > 0 and not unused.has("walk_cells"):
+		_add(ABOUT_WALK, "%d walk area cell%s off the footprint, so meeples walk there anyway. Fill footprint or Clear tidies it." % [off_footprint, " is" if off_footprint == 1 else "s are"])
 
 
 func _add(topic : String, text : String) -> void:
 	warnings.append(text)
 	warning_topics.append(topic)
+
+
+## The exported values that the building's script, and any script between it and Building, add. The editor
+## holds a building's scene with a stand-in for its script, which keeps only exported values, so only
+## those can be read.
+static func _special_values(root : Node) -> Array[Dictionary]:
+	var found : Array[Dictionary] = []
+	var script : Script = root.get_script()
+	if script == null:
+		return found
+	# The list runs from the building's own script down to GridObject, with a category line before each script.
+	for property in script.get_script_property_list():
+		if property.usage & PROPERTY_USAGE_CATEGORY:
+			if property.hint_string == BUILDING_SCRIPT:
+				break
+			continue
+		if not property.usage & PROPERTY_USAGE_EDITOR or SHOWN_ELSEWHERE.has(property.name):
+			continue
+		var words := String(property.name).replace("_", " ").strip_edges()
+		var value : Variant = root.get(property.name)
+		# A node goes with the scene's copy when it is freed, so keep where it is instead.
+		if value is Node:
+			value = root.get_path_to(value)
+		found.append({"name": property.name, "title": words.left(1).to_upper() + words.substr(1), "type": property.type,
+			"hint": property.hint, "hint_string": property.hint_string, "value": value,
+			"tip": _doc_comment(script, property.name)})
+	return found
+
+
+## The ## comment above the variable [param property] in [param script] or a script it extends, as one
+## line, or "".
+static func _doc_comment(script : Script, property : String) -> String:
+	var declared := RegEx.create_from_string("^@export[^\\n]*\\bvar\\s+%s\\b" % property)
+	while script != null:
+		var lines := script.source_code.split("\n")
+		for index in lines.size():
+			if declared.search(lines[index]) == null:
+				continue
+			var comment : Array[String] = []
+			var above := index - 1
+			while above >= 0 and lines[above].strip_edges().begins_with("##"):
+				comment.push_front(lines[above].strip_edges().trim_prefix("##").strip_edges())
+				above -= 1
+			return " ".join(comment)
+		script = script.get_base_script()
+	return ""
 
 
 static func _is_or_extends(script : Script, target : String) -> bool:

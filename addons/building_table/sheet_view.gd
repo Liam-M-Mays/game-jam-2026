@@ -33,7 +33,7 @@ func _draw() -> void:
 	if _facts == null or _facts.texture == null:
 		return
 	var top := Vector2(0, _label_height)
-	draw_texture_rect(_facts.texture, Rect2(top, _facts.texture.get_size() * _zoom), false)
+	draw_texture_rect(_facts.texture, Rect2(top, _facts.texture.get_size() * _zoom), false, _facts.tint)
 	if _facts.region_enabled:
 		draw_rect(_screen(_facts.region_rect), REGION_COLOR, false, 2.0)
 	var font := get_theme_default_font()
