@@ -13,6 +13,9 @@ const ERROR_COLOR := Color(1, 0.55, 0.45)
 const DIM := Color(1, 1, 1, 0.6)
 ## How tall the preview is drawn, at most, before the editor's scale.
 const PREVIEW_HEIGHT := 72.0
+## The biggest the preview is drawn, before the editor's scale. A bigger picture is shown smaller, so the
+## window always fits on the screen.
+const PREVIEW_MAX := Vector2(380, 240)
 const MAX_ZOOM := 12
 
 var _scale := 1.0
@@ -208,8 +211,16 @@ func _update() -> void:
 	shown.atlas = _sheet()
 	shown.region = part
 	_preview.texture = shown
-	var zoom := clampi(floori(PREVIEW_HEIGHT * _scale / part.size.y), 1, MAX_ZOOM)
-	_preview.custom_minimum_size = part.size * zoom
+	# A small picture is blown up by a whole number so it stays sharp. One too big for the window is shrunk.
+	var largest := PREVIEW_MAX * _scale
+	var zoom := float(clampi(floori(PREVIEW_HEIGHT * _scale / part.size.y), 1, MAX_ZOOM))
+	var fit := minf(largest.x / part.size.x, largest.y / part.size.y)
+	if fit < 1.0:
+		zoom = fit
+		_check.text += " Shown smaller here."
+	elif zoom > fit:
+		zoom = float(floori(fit))
+	_preview.custom_minimum_size = (part.size * zoom).floor()
 	_fit.call_deferred()
 
 

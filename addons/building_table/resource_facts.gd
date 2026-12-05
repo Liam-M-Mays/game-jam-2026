@@ -14,9 +14,9 @@ const RULES_PATH := "res://assets/Res/village_rules.tres"
 const BUSH_SCRIPT := "res://assets/Scripts/Resources/bush.gd"
 const HARVESTABLE_SCRIPT := "res://assets/Scripts/Resources/harvestable.gd"
 const DROP_SCRIPT := "res://assets/Scripts/Resources/drop_look.gd"
-## Folders the search for other users of a scene skips: the plugins, the art the game does not load, and tests,
-## because a test is not the game.
-const SKIP_FOLDERS : Array[String] = ["addons", "ART", "tests", "builds"]
+## Folders the search for other users of a scene skips: the plugins and the art the game does not load.
+## Tests are searched, so a scene only a test loads is never called unused, but they do not count as the game.
+const SKIP_FOLDERS : Array[String] = ["addons", "ART", "builds"]
 ## The kinds of file the search for other users of a scene reads.
 const USER_FILES : Array[String] = ["gd", "tscn", "tres"]
 
@@ -29,8 +29,11 @@ class Grower:
 	var is_bush := false
 	## True when it is in the world's list, so the world grows it.
 	var in_world := false
-	## The game files, other than grid.tscn, that load it, like a script that preloads it.
+	## The game files, other than grid.tscn, that load it, like a script that preloads it. Tests are in
+	## [member test_users] instead.
 	var users : Array[String] = []
+	## The tests that load it.
+	var test_users : Array[String] = []
 	var hits := 1
 	var seconds_per_hit := 0.6
 	var food_cost := 0
@@ -107,8 +110,8 @@ static func world_list() -> Array[String]:
 	return paths
 
 
-## For each scene path in [param paths], the game files that load it by its path or its uid, other than the
-## scene itself and grid.tscn. Returns {path: Array[String]}.
+## For each scene path in [param paths], the game files and tests that load it by its path or its uid, other
+## than the scene itself and grid.tscn. Returns {path: Array[String]}.
 static func users_of(paths : Array[String]) -> Dictionary:
 	var found := {}
 	var keys := {}
@@ -179,7 +182,11 @@ static func _read_grower(path : String, root : Node, in_world : bool, users : Ar
 	g.path = path
 	g.name = name_of(path)
 	g.in_world = in_world
-	g.users = users
+	for file in users:
+		if file.contains("/tests/"):
+			g.test_users.append(file)
+		else:
+			g.users.append(file)
 	g.is_bush = _is_or_extends(root.get_script(), BUSH_SCRIPT)
 	g.texture = root.get("texture")
 	g.hits = root.get("wobbles_to_break")
@@ -209,8 +216,10 @@ static func _read_grower(path : String, root : Node, in_world : bool, users : Ar
 static func _warn_grower(g : Grower, kinds : Dictionary) -> void:
 	if g.texture == null:
 		g.warnings.append("Has no picture.")
-	if not g.in_world and g.users.is_empty():
+	if not g.in_world and g.users.is_empty() and g.test_users.is_empty():
 		g.warnings.append("Nothing uses it: the world does not grow it and no other game file loads it. Tick In world, or delete it.")
+	elif not g.in_world and g.users.is_empty():
+		g.warnings.append("Only tests use it (%s): the world does not grow it. Tick In world to grow it. Do not delete it, the tests need it." % ", ".join(Array(g.test_users).map(func(file : String) -> String: return file.get_file())))
 	elif g.count > 0 and not g.in_world:
 		g.warnings.append("Not in the world, so it never grows. Tick In world.")
 	elif g.in_world and g.count < 1:

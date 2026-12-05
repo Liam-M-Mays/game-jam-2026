@@ -34,3 +34,7 @@ func test_a_scene_used_by_path_or_uid_has_users() -> void:
 	check(users.has("res://assets/Scripts/Buildings/lumberjack.gd"), "a script that preloads it by its path")
 	check(users.has(Facts.FOLDER.path_join("tree.tscn")), "a scene that loads it")
 	check(not users.has(wood), "not the scene itself")
+	var bush := Facts.FOLDER.path_join("george_bush.tscn")
+	var bushes : Array[String] = [bush]
+	check(Facts.users_of(bushes)[bush].has("res://assets/Scripts/Resources/tests/test_bush_empties.gd"),
+		"a test that loads it, so the tab never says to delete a scene a test needs")

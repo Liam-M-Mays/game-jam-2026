@@ -68,6 +68,7 @@ var _new_dialog : ConfirmationDialog
 var _new_name : LineEdit
 var _new_from : OptionButton
 var _new_in_world : CheckBox
+var _new_count : Label
 var _new_check : Label
 var _picture_dialog : ConfirmationDialog
 var _undo : Button
@@ -115,7 +116,7 @@ func _ready() -> void:
 	refresh_button.pressed.connect(refresh)
 	bar.add_child(refresh_button)
 	_undo = Saver.undo_button(func(error : String) -> void:
-		_show(error, "Undone. The file is back as it was before the last change.")
+		_show(error, "Undone: the last change is taken back.")
 		queue_refresh())
 	bar.add_child(_undo)
 	_status = Label.new()
@@ -669,30 +670,34 @@ func _make_new_dialog() -> void:
 	_new_dialog.ok_button_text = "Make it"
 	var box := VBoxContainer.new()
 	_new_dialog.add_child(box)
-	var name_label := Label.new()
-	name_label.text = "Name"
-	box.add_child(name_label)
 	_new_name = LineEdit.new()
 	_new_name.placeholder_text = "Pine tree"
 	_new_name.tooltip_text = "Its name. The new scene's file is named after it, like pine_tree.tscn, beside the others in %s." % Facts.FOLDER.trim_prefix("res://")
 	_new_name.text_changed.connect(func(_text : String) -> void: _check_new_name())
+	box.add_child(_dialog_label("Name", _new_name.tooltip_text))
 	box.add_child(_new_name)
 	_new_check = Label.new()
 	_new_check.tooltip_text = "Make it stays off until the name is free."
 	_new_check.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_child(_new_check)
-	var from_label := Label.new()
-	from_label.text = "Copy everything from"
-	box.add_child(from_label)
 	_new_from = OptionButton.new()
 	_new_from.tooltip_text = "The new one starts as a copy of this one: its picture, numbers, drops, click box and where it grows."
 	_new_from.item_selected.connect(func(_index : int) -> void: _check_new_name())
+	box.add_child(_dialog_label("Copy everything from", _new_from.tooltip_text))
 	box.add_child(_new_from)
 	_new_in_world = CheckBox.new()
 	_new_in_world.text = "Grow it in the world"
-	_new_in_world.button_pressed = true
-	_new_in_world.tooltip_text = "Add it to the world's list in %s, so new games grow it. The same as ticking In world." % Facts.GRID_SCENE.get_file()
+	_new_in_world.tooltip_text = "Ticked: add it to the world's list in %s, so new games grow it. The same as ticking In world." % Facts.GRID_SCENE.get_file()
+	_new_in_world.toggled.connect(func(_on : bool) -> void: _check_new_name())
 	box.add_child(_new_in_world)
+	_new_count = Label.new()
+	_new_count.modulate = DIM
+	_new_count.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A wrapping label needs a width, or the window works out its height from one word a line.
+	_new_count.custom_minimum_size.x = 340 * _scale
+	_new_count.tooltip_text = "Count is how many the world grows. The copy starts with the same Count. Change it in the table after."
+	_new_count.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_new_count)
 	var hint := Label.new()
 	hint.text = "Next you pick its picture, so it does not look like the one it copies."
 	hint.modulate = DIM
@@ -711,6 +716,7 @@ func _ask_new_resource() -> void:
 		if g.path == _picked:
 			_new_from.select(_new_from.item_count - 1)
 	_new_name.text = ""
+	_new_in_world.set_pressed_no_signal(true)
 	_check_new_name()
 	_new_dialog.popup_centered(Vector2i(int(360 * _scale), 0))
 	_new_name.grab_focus()
@@ -722,8 +728,10 @@ func _new_name_problem() -> String:
 	if typed == "" or Files.file_name_for(typed) == ".tscn":
 		return "Type a name."
 	var file := Files.file_name_for(typed)
-	if FileAccess.file_exists(Facts.FOLDER.path_join(file)):
-		return "%s already exists. Pick another name." % file
+	for other in DirAccess.get_files_at(Facts.FOLDER):
+		# big-tree.tscn and big_tree.tscn would both show as "Big Tree", so that is taken too.
+		if other.get_extension() == "tscn" and (other == file or Facts.name_of(other) == Facts.name_of(file)):
+			return "%s is already called %s. Pick another name." % [other, Facts.name_of(other)]
 	if _new_from.selected < 0:
 		return "Pick one to copy."
 	return ""
@@ -732,9 +740,31 @@ func _new_name_problem() -> String:
 ## Shows under the name box what the typed name makes, or why it cannot, and turns Make it on or off.
 func _check_new_name() -> void:
 	var problem := _new_name_problem()
+	var empty := _new_name.text.strip_edges() == ""
 	_new_check.text = problem if problem != "" else "Makes %s." % Files.file_name_for(_new_name.text)
-	_new_check.modulate = ERROR_COLOR if problem != "" else DIM
+	# Nothing typed yet is not a mistake, so it is not in the error colour.
+	_new_check.modulate = ERROR_COLOR if problem != "" and not empty else DIM
 	_new_dialog.get_ok_button().disabled = problem != ""
+	var from := _new_from_grower()
+	_new_count.visible = from != null
+	if from == null:
+		return
+	if not _new_in_world.button_pressed:
+		_new_count.text = "New games will not grow it. Tick In world in the table later to grow it."
+	elif from.count > 0:
+		_new_count.text = "New games will grow %d of it, as well as the %d %s. Change its Count after to grow fewer." % [from.count, from.count, from.name]
+	else:
+		_new_count.text = "Its Count is 0, like %s, so set Count after or it never grows." % from.name
+
+
+## The tree, rock or bush picked in Copy everything from, or null.
+func _new_from_grower() -> Facts.Grower:
+	if _new_from.selected < 0:
+		return null
+	for g in _growers:
+		if g.path == _new_from.get_selected_metadata():
+			return g
+	return null
 
 
 func _make_new_resource() -> void:
@@ -749,14 +779,16 @@ func _make_new_resource() -> void:
 		return
 	EditorInterface.get_resource_filesystem().update_file(to)
 	_picked = to
-	var done := "Made %s from %s." % [Facts.name_of(to), _new_from.get_item_text(_new_from.selected)]
+	var count := _new_from_grower().count if _new_from_grower() != null else 0
+	var done := "Made %s from %s. Undo takes it back." % [Facts.name_of(to), _new_from.get_item_text(_new_from.selected)]
+	# Undo moves the new file to the trash and, when it was added to the world, puts grid.tscn back too.
+	Saver.forget()
 	if _new_in_world.button_pressed:
 		error = Saver.change(Facts.GRID_SCENE, func(grid : Node) -> void: _set_in_world(grid, to, true))
 		if error != "":
 			error = "Made %s, but did not add it to the world: %s" % [Facts.name_of(to), error]
-		done = "Made %s from %s and added it to the world." % [Facts.name_of(to), _new_from.get_item_text(_new_from.selected)]
-	# Undo puts back one file, and this made a new file too, so there is nothing it could undo.
-	Saver.forget()
+		done = "Made %s. New games grow %d of it (Count). Undo takes it back." % [Facts.name_of(to), count]
+	Saver.remember_made(to)
 	_show(error, done)
 	refresh()
 	var copied := false
@@ -766,6 +798,15 @@ func _make_new_resource() -> void:
 			_picture_dialog.open(g.path, g.name, g.is_bush)
 	if not copied:
 		_show("Made %s, but could not read it back." % to.get_file(), "")
+
+
+## A label for a box in the New resource window, with the box's tooltip.
+func _dialog_label(text : String, tip : String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.tooltip_text = tip
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	return label
 
 
 # --- Saving ---
@@ -792,6 +833,8 @@ func _save_rules(what : String, edit : Callable) -> void:
 
 func _show(error : String, done : String) -> void:
 	_status.text = error if error != "" else done
+	# The line is cut short when the panel is narrow, so the whole text is in its tooltip.
+	_status.tooltip_text = _status.text if _status.text != "" else "What was saved last."
 	_status.modulate = ERROR_COLOR if error != "" else Color.WHITE
 	Saver.update_undo_button(_undo)
 	if error != "":
