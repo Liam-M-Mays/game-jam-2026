@@ -4,8 +4,9 @@ extends VBoxContainer
 ##
 ## It edits a building's numbers and whether it is in the build menu, and shows its total cost and warnings.
 ## The Special column sums up the values only that kind of building has, like a road's speed. A cell a
-## building does not use, like a road's workers, is left empty. Every edit is saved to the scene file straight away. The Building details tab edits one building's
-## pictures, stages and text: pick a row and press Edit details, or double-click the row.
+## building does not use, like a road's workers, is left empty. Every edit is saved to the scene file
+## straight away. The Building details tab edits one building's pictures, stages and text: pick a row and
+## press Edit details, or double-click the row.
 
 ## The row of [param path] was picked.
 signal picked(path : String)

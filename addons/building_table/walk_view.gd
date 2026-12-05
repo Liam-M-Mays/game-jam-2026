@@ -4,8 +4,8 @@ extends Control
 ##
 ## It draws the finished picture where the game draws it from the building's first cell (only the part of
 ## its frame that has pixels, and no more than ABOVE pixels over the footprint, so the cells are drawn big),
-## the footprint's
-## grid cells, and the fine cells inside them, two across and two down each grid cell (see WalkGrid).
+## the footprint's grid cells, and the fine cells inside them, two across and two down each grid cell (see
+## WalkGrid).
 ## The fine cells are found the way WalkGrid does it, for a building whose first cell is grid cell (0, 0).
 ## Each row of grid cells is 5 pixels right of the row above, so the fine cells of a lower row can sit up to
 ## 1.5 pixels off its grid cells. Left-click or drag paints, right-click or drag clears. One stroke is one save.
