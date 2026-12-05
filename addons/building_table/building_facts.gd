@@ -20,6 +20,7 @@ const ABOUT_SHEET := "sheet"
 const ABOUT_STAGES := "stages"
 const ABOUT_RULES := "rules"
 const ABOUT_WALK := "walk"
+const ABOUT_SPECIAL := "special"
 ## Special values the tabs show in a richer row of their own: a pile's Holds and the Town Hall's meeple counts.
 const SHOWN_ELSEWHERE : Array[String] = ["max_items", "meeples_required"]
 ## What a road does not use: it is free, laid at once by dragging, one cell at a time, and meeples walk over it.
@@ -70,6 +71,8 @@ var centered := true
 var tint := Color.WHITE
 ## A storage's capacity, or the Town Hall's top level. 0 for other buildings.
 var holds := 0
+## The kind a storage holds, like "wood". Empty for other buildings.
+var stores := ""
 var max_items := 0
 ## The Town Hall's meeple counts, one per upgrade.
 var meeples_required : Array[int] = []
@@ -80,7 +83,7 @@ var region_enabled := false
 var region_rect := Rect2()
 var reverse_frames := false
 var warnings : Array[String] = []
-## What each warning is about: ABOUT_SHEET, ABOUT_STAGES or ABOUT_RULES.
+## What each warning is about: one of the ABOUT_ topics.
 var warning_topics : Array[String] = []
 
 
@@ -239,6 +242,7 @@ func _read(root : Node, town_hall_levels : int) -> void:
 	if is_storage:
 		max_items = root.get("max_items")
 		holds = max_items if max_items > 0 else hframes - stages
+		stores = root.get("kind")
 	elif is_town_hall:
 		holds = hframes - (stages - 1)
 		meeples_required.assign(root.get("meeples_required"))
@@ -272,6 +276,8 @@ func _warn(frames : Array, town_hall_levels : int) -> void:
 			_add(ABOUT_RULES, "Needs %s to start, but never costs %s." % [kind, kind])
 	if is_storage and holds < 1:
 		_add(ABOUT_RULES, "Holds nothing: the sheet has no fill pictures and Holds is 0.")
+	if is_storage and not carried.has(stores):
+		_add(ABOUT_SPECIAL, "Holds \"%s\", but meeples can only carry %s." % [stores, " and ".join(carried)])
 	if is_town_hall:
 		if meeples_required.size() < holds - 1:
 			_add(ABOUT_RULES, "Has %d levels but meeple counts for only %d upgrades." % [holds, meeples_required.size()])

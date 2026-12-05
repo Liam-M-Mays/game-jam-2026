@@ -533,7 +533,7 @@ func _stage_card(stage : int, kinds : Array[String]) -> Control:
 ## changes them in the Inspector.
 func _special_part() -> Control:
 	var title := "%s values" % _facts.script_name.capitalize() if _facts.script_name != "" else "Special values"
-	var box := _part(title, "")
+	var box := _part(title, Facts.ABOUT_SPECIAL)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	box.add_child(grid)
