@@ -63,6 +63,7 @@ min_to_start = Dictionary[String, int]({
 })
 required_town_hall_level = 4
 description = "Raises your food limit. Has to go next to a barn."
+walk_cells = Array[Vector2i]([Vector2i(0, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=295796121]

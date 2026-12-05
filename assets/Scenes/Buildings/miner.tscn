@@ -67,6 +67,7 @@ min_to_start = Dictionary[String, int]({
 required_town_hall_level = 3
 description = "Its worker breaks the nearest rock and leaves the stone on the ground. A small rock costs 1 food, a big one 2."
 worker_slots = 1
+walk_cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0)])
 area = NodePath("Area2D")
 footprint = 2
 

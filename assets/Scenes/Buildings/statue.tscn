@@ -31,6 +31,7 @@ min_to_start = Dictionary[String, int]({
 required_town_hall_level = 5
 show_blueprint = false
 icon_texture = ExtResource("4_icon")
+walk_cells = Array[Vector2i]([Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4)])
 area = NodePath("Area2D")
 footprint = 4
 footprint_depth = 3

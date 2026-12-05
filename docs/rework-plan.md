@@ -33,9 +33,9 @@ The bar: **5,000 meeples at 60 frames a second** on Liam's Mac, on the ground wo
 
 On 2026-11-13 Liam accepted the measured result instead. With #116, 5,000 working meeples take 17 to 22 ms a frame in an exported build, about 50 to 58 frames a second. 1,000 take about 6 ms. The tables are in #14.
 
-Not part of this: giants walking by, second villages, a world map, animals, roads, new ores, an ending after the statue, baby meeples, seasons, rivers, enemies, lighting, saving.
+Not part of this: giants walking by, second villages, a world map, animals, new ores, an ending after the statue, baby meeples, seasons, rivers, enemies, lighting, saving.
 
-A settings menu was on that list at first. It was added late, in #145.
+A settings menu was on that list at first. It was added late, in #145. Roads were on it too. They came with #167: each kind of road is a building scene with its own speed, and meeples prefer roads on long trips.
 
 ## Liam's earlier answers still count
 
