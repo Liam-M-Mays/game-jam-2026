@@ -13,6 +13,7 @@ const BUILDINGS: Array[PackedScene] = [
 	preload("res://assets/Scenes/Buildings/silo.tscn"),
 	preload("res://assets/Scenes/Buildings/windmill.tscn"),
 	preload("res://assets/Scenes/Buildings/statue.tscn"),
+	preload("res://assets/Scenes/Buildings/dirt_path.tscn"),
 ]
 const HOTKEYS: Array[String] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus"]
 const BUTTON_SIZE := Vector2(440, 80)
@@ -129,7 +130,10 @@ func _sorted_buildings() -> Array[PackedScene]:
 	return sorted
 
 
+## Roads come last, then buildings by the Town Hall level that unlocks them, then in BUILDINGS order.
 func _comes_before(a: PackedScene, b: PackedScene) -> bool:
+	if _templates[a].places_by_drag() != _templates[b].places_by_drag():
+		return _templates[b].places_by_drag()
 	var level_a: int = _templates[a].required_town_hall_level
 	var level_b: int = _templates[b].required_town_hall_level
 	if level_a != level_b:
@@ -182,6 +186,10 @@ func _tooltip_text(button: Button) -> String:
 	var lines := [_tooltip_title(building_name), building.description, "Total cost: %s" % _cost_text(building.costs)]
 	if building is Storage:
 		lines.append("Adds room for %d %s" % [building.capacity(), building.kind])
+	if building is Road:
+		lines.append("Meeples walk %s times as fast on it" % String.num(building.speed, 2))
+	if building.places_by_drag():
+		lines.append(BuildSystem.road_how())
 	var hotkey := _hotkey_label(scene)
 	if not hotkey.is_empty():
 		lines.append("Hotkey: %s" % hotkey)
@@ -275,7 +283,10 @@ func _on_building_pressed(scene: PackedScene) -> void:
 	build_system.start_build(scene)
 
 
+## The name on a building's button, after how many are built. Roads are not counted.
 func _button_name(scene: PackedScene, counts: Dictionary) -> String:
+	if _templates[scene].places_by_drag():
+		return display_name(scene)
 	return "[%d] %s" % [counts.get(scene.resource_path, 0), display_name(scene)]
 
 

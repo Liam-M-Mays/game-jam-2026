@@ -224,6 +224,10 @@ func note() -> String:
 func can_afford() -> bool:
 	return _has_resources(min_to_start)
 
+## True when it is laid by dragging over cells, as a road is, and not placed with one click.
+func places_by_drag() -> bool:
+	return false
+
 ## True when it may be placed over trees, rocks and bushes, which meeples then clear. Barns, farms and silos do.
 func clears_land() -> bool:
 	return false

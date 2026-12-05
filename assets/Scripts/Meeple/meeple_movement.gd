@@ -11,7 +11,6 @@ const DOUBLE_CARRY_HEAD_OFFSET := -1.0
 const SORT_BIAS := Vector2(0, 3)
 const IDLE_CHECK_INTERVAL := 0.5
 const WANDER_JITTER := Vector2(12, 6)
-const PATH_CHECKS := 8
 const FEET_OFFSET := Vector2(0, 1)
 const TOPPLE_REBOUND := 0.2
 const TOPPLE_REBOUND_TIME := 0.08
@@ -25,6 +24,8 @@ var job : Job
 ## The building this meeple works for. Null for a builder, who takes only the player's jobs.
 var workplace : Building
 var position : Vector2
+## A box around the rest of its way, in Grid's space, so Grid asks only the meeples near a new base to make way.
+var way_box := Rect2()
 var global_position : Vector2:
 	get:
 		return grid.to_global(position)
@@ -40,6 +41,20 @@ var _rotation := 0.0
 var _stretch := 1.0
 var _bounce := 0.0
 var _target : Vector2
+## The way to `_target`: the points to walk to in turn, the last one `_target`, and for each, the road
+## byte of the way to it, 0 off the roads. Empty when it walks straight to `_target` off the roads, which is most trips.
+var _path := PackedVector2Array()
+var _path_road := PackedByteArray()
+## How many times faster it walks on a leg, by the leg's road byte: the walk grid's leg_speeds when the way was found.
+var _leg_speeds := PackedFloat32Array()
+var _path_i := 0
+## The fine cell of the goal the path was asked for, so asking again for a goal in the same cell keeps the path.
+var _goal_cell := WalkGrid.NOWHERE
+## True while it waits in Grid's queue for a route. Until then it walks straight to the target when
+## the line is clear.
+var _waiting := false
+## True while it waits for a route and the line to the target is not clear. It stands still.
+var _hold := false
 var _stop_cells : Array[Cell] = []
 ## How close to its target a meeple must be before it can stand on one of `_stop_cells`.
 var _stop_reach := -1.0
@@ -62,6 +77,7 @@ func _init(owner : Grid, look : MeepleLook, at : Vector2) -> void:
 	position = at
 	_target = at
 	_bounce = randf() * TAU / look.stretch_speed
+	_box_way()
 	_item = RenderingServer.canvas_item_create()
 	RenderingServer.canvas_item_set_parent(_item, owner.get_canvas_item())
 	RenderingServer.canvas_item_set_z_index(_item, look.z_index)
@@ -99,9 +115,10 @@ func set_highlighted(on : bool) -> void:
 		_outline.append(item)
 	_redraw()
 
+## Walks to `world_pos`, around buildings. It stops there, or as soon as it stands on one of `stop_cells`.
 func move_to(world_pos : Vector2, stop_cells : Array[Cell] = []) -> void:
-	_target = grid.to_local(world_pos) + SORT_BIAS
 	_stop_cells = stop_cells
+	_walk_to(grid.to_local(world_pos) + SORT_BIAS)
 	_stop_reach = -1.0
 	for cell in stop_cells:
 		_stop_reach = maxf(_stop_reach, _target.distance_to(cell.position) + grid.cell_reach())
@@ -110,6 +127,116 @@ func stop() -> void:
 	_target = position
 	_stop_cells = []
 	_stop_reach = -1.0
+	_clear_path()
+	_waiting = false
+	_hold = false
+	_goal_cell = WalkGrid.NOWHERE
+	_box_way()
+
+## Sets `to`, in Grid's space, as the target, and finds the way there: straight when the line is clear
+## and no road could be quicker, else from Grid's queue. A goal in the same fine cell as before keeps
+## the way. A goal on a building's base becomes the nearest free spot on `_stop_cells`.
+func _walk_to(to : Vector2) -> void:
+	var walk := grid.walk
+	if walk == null:
+		_target = to
+		_clear_path()
+		_waiting = false
+		return
+	var free := walk.reach_point(to, _stop_cells, position)
+	if free != to:
+		to = free + SORT_BIAS
+	var cell := walk.cell_key(to)
+	if cell == _goal_cell and (_waiting or _path_i < _path.size() or _target.distance_to(position) > 1.0):
+		_target = to
+		if _path_i < _path.size():
+			_path[_path.size() - 1] = to
+		_box_way()
+		return
+	_goal_cell = cell
+	_target = to
+	_clear_path()
+	var clear := walk.is_free(position) and walk.clear_line(position, to)
+	var road := walk.road_on_line(position, to) if clear else 0
+	if road != 0:
+		_path.append(to)
+		_path_road.append(road)
+		_leg_speeds = walk.leg_speeds
+	_hold = not clear
+	if not clear or walk.may_take_road(position, to):
+		if not _waiting:
+			_waiting = true
+			grid.queue_path(self)
+	else:
+		_waiting = false
+	_box_way()
+
+func _clear_path() -> void:
+	_path.clear()
+	_path_road.clear()
+	_path_i = 0
+
+## Grid calls this when this meeple's turn in the route queue comes. One that got there walking
+## straight meanwhile needs none.
+func find_path() -> void:
+	if not _waiting or _dead_time >= 0.0:
+		return
+	_waiting = false
+	_hold = false
+	if _target.distance_to(position) <= 1.0:
+		return
+	var route := grid.walk.find_route(position, _target)
+	_path = route["points"]
+	_path_road = route["road"]
+	_leg_speeds = grid.walk.leg_speeds
+	_path_i = 0
+	if not _path.is_empty():
+		_target = _path[_path.size() - 1]
+	_box_way()
+
+## Sets `way_box` around the meeple, its target and the points of its way still ahead.
+func _box_way() -> void:
+	var box := Rect2(position, Vector2.ZERO).expand(_target)
+	for k in range(_path_i, _path.size()):
+		box = box.expand(_path[k])
+	way_box = box.grow(1.0)
+
+## Asks for a new way to the same target, after a building was put in the way.
+func _find_new_way() -> void:
+	_goal_cell = WalkGrid.NOWHERE
+	_walk_to(_target)
+
+## Grid calls this when a building's base, `box` in Grid's space, is placed. A meeple on it steps off to
+## the nearest free spot, and one whose way crosses it finds a new way. One still waiting for a route
+## stops walking straight until its route comes.
+func make_way(box : Rect2) -> void:
+	if _dead_time >= 0.0:
+		return
+	var inside := box.has_point(position) and not grid.walk.is_free(position)
+	if inside:
+		position = grid.walk.free_point(position)
+		_show()
+	elif not _way_crosses(box):
+		return
+	if _waiting:
+		_clear_path()
+		_hold = true
+		_box_way()
+	elif inside or not has_arrived():
+		_find_new_way()
+
+## True when a leg of the way still ahead passes through `box` and is no longer clear. With no path,
+## the way is the straight line to the target.
+func _way_crosses(box : Rect2) -> bool:
+	var from := position
+	for k in range(_path_i, _path.size()):
+		if _leg_crosses(box, from, _path[k]):
+			return true
+		from = _path[k]
+	return _path_i >= _path.size() and _leg_crosses(box, position, _target)
+
+func _leg_crosses(box : Rect2, from : Vector2, to : Vector2) -> bool:
+	return box.intersects(Rect2(from, Vector2.ZERO).expand(to).grow(1.0)) and not grid.walk.clear_line(from, to)
 
 ## True at the target, or on one of the cells `move_to` gave. It looks up the cell only when the meeple
 ## is near enough to be on one, because that lookup is the cost of thousands of walking meeples.
@@ -163,6 +290,8 @@ func leave_workplace() -> void:
 
 func die() -> void:
 	VillageAudio.play(&"hurt", global_position)
+	_clear_path()
+	_waiting = false
 	if job != null and (workplace != null or job is StoreJob):
 		job.abort(self)
 	elif job != null:
@@ -201,9 +330,21 @@ func tick(delta : float) -> bool:
 	if _dead_time >= 0.0:
 		return _tick_dead(delta)
 	_bounce += delta * BOUNCE_RATE
-	var moving := not has_arrived()
+	var moving := not has_arrived() and not _hold
 	if moving:
-		position = position.move_toward(_target, delta * (_look.wander_speed if _wandering else _look.speed))
+		# Along the path, faster on a road, or straight to the target when there is no path. Not a
+		# function of its own, because thousands of meeples do this every frame.
+		var distance := delta * (_look.wander_speed if _wandering else _look.speed)
+		if _path_i < _path.size():
+			var next := _path[_path_i]
+			var road := _path_road[_path_i]
+			if road != 0:
+				distance *= _leg_speeds[road]
+			position = position.move_toward(next, distance)
+			if position.distance_to(next) <= 1.0:
+				_path_i += 1
+		else:
+			position = position.move_toward(_target, distance)
 		_stretch = 1 + sin(_bounce * _look.stretch_speed) * _look.y_stretch
 		_rotation = deg_to_rad(sin(_bounce * _look.wobble_speed) * _look.wobble)
 		_show()
@@ -296,17 +437,21 @@ func _wander(delta : float) -> void:
 		_wander_building = _work_area_building()
 	elif not is_instance_valid(_wander_building) or randf() < _look.building_hop_chance:
 		_wander_building = _pick_building()
+	_stop_cells = []
+	_stop_reach = -1.0
 	if _wander_building != null:
 		var spot = _spot_near(_wander_building)
 		if spot != null:
-			_target = spot
+			_walk_to(spot)
 			return
 	for i in range(WANDER_ATTEMPTS):
 		var spot := _wander_home + Vector2.from_angle(randf() * TAU) * randf_range(_look.wander_radius * 0.25, _look.wander_radius)
-		if grid.cell_at(grid.to_global(spot)) != null:
-			_target = spot
+		if grid.cell_at(grid.to_global(spot)) != null and _can_stand(spot):
+			_walk_to(spot)
 			return
 
+## A spot around `building` to wander to: one in a straight line if it finds one, else the nearest,
+## which it walks to around the buildings in the way.
 func _spot_near(building : Building):
 	var cells := grid.cells_around(building, _look.wander_ring)
 	cells.shuffle()
@@ -315,7 +460,9 @@ func _spot_near(building : Building):
 	for i in range(mini(cells.size(), WANDER_ATTEMPTS)):
 		var jitter := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * WANDER_JITTER
 		var spot : Vector2 = cells[i].position + jitter
-		if _clear_path(spot):
+		if not _can_stand(spot):
+			continue
+		if grid.walk == null or grid.walk.clear_line(position, spot):
 			return spot
 		var dist := position.distance_squared_to(spot)
 		if dist < fallback_dist:
@@ -323,13 +470,8 @@ func _spot_near(building : Building):
 			fallback = spot
 	return fallback
 
-func _clear_path(to : Vector2) -> bool:
-	for i in range(1, PATH_CHECKS + 1):
-		var point : Vector2 = position.lerp(to, float(i) / PATH_CHECKS)
-		var cell := grid.cell_at(grid.to_global(point))
-		if cell != null and cell.occupant is Building:
-			return false
-	return true
+func _can_stand(spot : Vector2) -> bool:
+	return grid.walk == null or grid.walk.is_free(spot)
 
 ## The building a worker with nothing to do stays near: its workplace, or for a barn, the barn or one of its farms and silos.
 func _work_area_building() -> Building:

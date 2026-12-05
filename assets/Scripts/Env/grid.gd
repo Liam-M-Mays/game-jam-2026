@@ -23,6 +23,9 @@ const CELL_OUTLINE : Array[Vector2] = [
 @export var respawn_interval := 2.0
 
 @export var building_clearance := 4
+## How long finding meeples' routes may take each frame, in milliseconds. Meeples whose turn has not come
+## walk straight meanwhile when the line is clear, else stand and wait, usually a frame or two.
+@export var path_budget_ms := 1.0
 
 @export_group("Round world")
 ## About how many cells a round world on the ground has. A dev setting. 0 keeps the cells on the
@@ -43,6 +46,10 @@ const CELL_AREA := 35.0
 const JAM_CELLS := 2091
 ## How many points along the edge of a round world get their own distance from the middle.
 const EDGE_POINTS := 360
+## While more than this many meeples wait for a route, as after loading a save, finding routes may
+## take BUSY_PATH_BUDGET_MS a frame, so the queue empties.
+const PATH_BACKLOG := 30
+const BUSY_PATH_BUDGET_MS := 6.0
 ## The side of a bucket of trees, rocks and bushes, in cells. See AreaIndex.
 const STANDING_AREA_CELLS := 4
 
@@ -74,6 +81,14 @@ var _coords_of := {}
 var _keep_clear : Array[Cell] = []
 var _building_cells : Array[Vector2i] = []
 var _cell_layer : CellLayer
+## The kind of road on each cell that has one, by coords. Meeples on a long trip go by road when it is
+## about as quick, and walk faster on it (see WalkGrid). A building placed on a road takes it away, and
+## trees, rocks and bushes do not grow there.
+var _roads : Dictionary[Vector2i, int] = {}
+## A copy of each kind of road's scene, out of the tree, by kind number. See road_kind.
+var _road_kinds : Array[Road] = []
+## Null on test grids that skip _ready.
+var _road_layer : RoadLayer
 var _meeple_look : MeepleLook
 var _meeples : Array[Meeple] = []
 ## One copy of each drop scene, out of the tree. Every drop draws from the copy of its scene.
@@ -87,6 +102,10 @@ var _regrowing : Array[Standing] = []
 var _amount_scale := 1.0
 var _round_middle := Vector2.ZERO
 var _round_radius := 0.0
+## Where meeples can walk, and their routes. Null on test grids that skip _ready.
+var walk : WalkGrid
+## Meeples waiting for a route, served in turn at the start of each frame.
+var _path_queue : Array[Meeple] = []
 
 func _ready() -> void:
 	var started := Time.get_ticks_usec()
@@ -99,6 +118,9 @@ func _ready() -> void:
 	_cell_offset = template.offset
 	_cell_layer = CellLayer.new(template)
 	template.free()
+	# Added before the cell layer, so placement lights draw over roads.
+	_road_layer = RoadLayer.new(self, _roads, _road_kinds, _cell_scale)
+	add_child(_road_layer)
 	add_child(_cell_layer)
 	if world_cells > 0:
 		_seed_world()
@@ -107,6 +129,7 @@ func _ready() -> void:
 		_build_cells()
 		_compute_edge_distance()
 		_seed_world()
+	_build_walk()
 	if loading:
 		_spawnables = _load_spawnables()
 		_spots = _edge_distance.keys()
@@ -114,6 +137,7 @@ func _ready() -> void:
 	else:
 		_place_start_building()
 		_generate_resources()
+	walk.finish_load()
 	SaveGame.world_opened(self)
 	if OS.is_debug_build():
 		print("World built in %d ms, %d cells" % [(Time.get_ticks_usec() - started) / 1000, _coords_of.size()])
@@ -124,8 +148,12 @@ func _exit_tree() -> void:
 	for meeple in _meeples:
 		meeple.free_item()
 	_meeples.clear()
+	_path_queue.clear()
 	JobSystem.workers.clear()
 	_meeple_look.free()
+	for road in _road_kinds:
+		road.free()
+	_road_kinds.clear()
 	# Trees, rocks and bushes are RefCounted data in two reference loops: kind -> area -> item -> kind,
 	# and item -> cell -> occupant -> item. Break both, or every item and its cells leak when the level closes.
 	for s in _spawnables:
@@ -171,8 +199,11 @@ func restore_standing(scene : PackedScene, coords : Vector2i) -> Standing:
 func keep_clear_around(building : Building) -> void:
 	_keep_clear = cells_around(building)
 
-## Adds a meeple at `at`, in this grid's space, and gives it to the jobs.
+## Adds a meeple at `at`, in this grid's space, and gives it to the jobs. One that would stand on a
+## building's base steps off it.
 func spawn_meeple(at : Vector2) -> Meeple:
+	if walk != null:
+		at = walk.free_point(at)
 	var meeple := Meeple.new(self, _meeple_look, at)
 	_meeples.append(meeple)
 	JobSystem.add_worker(meeple)
@@ -316,9 +347,40 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 	if obj is Building:
 		for cell in cells:
 			_building_cells.append(_coords_of[cell])
+			remove_road(cell)
 	_sort_into_row(obj)
 	if obj is Building:
 		_wake_left_of(obj as Building)
+	if walk != null and obj.blocks_walking():
+		walk.add_base(obj)
+		_make_way(walk.base_box(obj))
+
+## Meeples standing on `box` step off it, and meeples whose way crosses it find a new one. Only the
+## meeples whose way is near the box are asked.
+func _make_way(box : Rect2) -> void:
+	if not box.has_area():
+		return
+	for meeple in _meeples:
+		if meeple.way_box.intersects(box):
+			meeple.make_way(box)
+
+## Finds `meeple` a route when its turn comes, at the start of a frame. See WalkGrid.find_route.
+func queue_path(meeple : Meeple) -> void:
+	_path_queue.append(meeple)
+
+## Serves the meeples waiting for a route, oldest first, until this frame's time for it is used up.
+func _serve_paths() -> void:
+	if _path_queue.is_empty():
+		return
+	var budget := BUSY_PATH_BUDGET_MS if _path_queue.size() > PATH_BACKLOG else path_budget_ms
+	var started := Time.get_ticks_usec()
+	var served := 0
+	while served < _path_queue.size():
+		_path_queue[served].find_path()
+		served += 1
+		if Time.get_ticks_usec() - started >= budget * 1000.0:
+			break
+	_path_queue = _path_queue.slice(served)
 
 ## Puts `obj` before the objects on its row that stand left of it, so the ones on the right draw behind.
 func _sort_into_row(obj : GridObject) -> void:
@@ -333,6 +395,79 @@ func _sort_into_row(obj : GridObject) -> void:
 			move_child(obj, node.get_index())
 			return
 
+## The kind number of the road scene `scene`, for add_road, or -1 when its root is not a Road. The first
+## time a kind is asked for, a copy of its scene is kept, for its look and numbers.
+func road_kind(scene : PackedScene) -> int:
+	for kind in range(_road_kinds.size()):
+		if _road_kinds[kind].scene_file_path == scene.resource_path:
+			return kind
+	var node := scene.instantiate()
+	var road := node as Road
+	if road == null:
+		node.free()
+		return -1
+	_road_kinds.append(road)
+	if walk != null:
+		walk.add_road_kind(road.speed, road.prefer)
+	return _road_kinds.size() - 1
+
+## The copy of the scene of road kind `kind`, out of the tree.
+func road_template(kind : int) -> Road:
+	return _road_kinds[kind]
+
+## True when `cell` has a road of any kind.
+func has_road(cell : Cell) -> bool:
+	return _roads.has(_coords_of.get(cell, Vector2i(-1, -1)))
+
+## The kind of road on `cell`, or -1 when it has none.
+func road_kind_at(cell : Cell) -> int:
+	return _roads.get(_coords_of.get(cell, Vector2i(-1, -1)), -1)
+
+## True when a road may go on `cell`: nothing stands on it. Land kept for a barn's farms is fine; a building placed later takes the road away.
+func can_have_road(cell : Cell) -> bool:
+	return cell.occupant == null and _coords_of.has(cell)
+
+## Lays a road of kind `kind` on `cell`, in place of a road of another kind. Returns false when it has
+## that road already or cannot have one.
+func add_road(cell : Cell, kind : int) -> bool:
+	if not can_have_road(cell) or road_kind_at(cell) == kind:
+		return false
+	_roads[_coords_of[cell]] = kind
+	if walk != null:
+		walk.set_road(_coords_of[cell], kind)
+	_redraw_roads()
+	return true
+
+## Takes the road off `cell`. Returns false when it had none.
+func remove_road(cell : Cell) -> bool:
+	var coords : Vector2i = _coords_of.get(cell, Vector2i(-1, -1))
+	if not _roads.erase(coords):
+		return false
+	if walk != null:
+		walk.set_road(coords, -1)
+	_redraw_roads()
+	return true
+
+## The coords of every road, by the path of its kind's scene, for saving.
+func saved_roads() -> Dictionary:
+	var saved := {}
+	for coords in _roads:
+		var path := _road_kinds[_roads[coords]].scene_file_path
+		if not saved.has(path):
+			saved[path] = []
+		saved[path].append(coords)
+	return saved
+
+## Puts back a saved road of kind `kind`, if its cell exists and nothing stands on it.
+func restore_road(coords : Vector2i, kind : int) -> void:
+	var cell := _cell_or_null(coords)
+	if cell != null:
+		add_road(cell, kind)
+
+func _redraw_roads() -> void:
+	if _road_layer != null:
+		_road_layer.queue_redraw()
+
 func remove(obj : GridObject) -> void:
 	lift(obj)
 	if obj is Harvestable:
@@ -341,11 +476,22 @@ func remove(obj : GridObject) -> void:
 
 ## Takes `obj` off its cells but keeps the node. `place` puts it down again, on the same cells or new ones.
 func lift(obj : GridObject) -> void:
+	if walk != null:
+		walk.remove_base(obj)
 	for cell in obj.cells:
 		cell.occupant = null
 		cell.highlight(0.0)
 		if obj is Building:
 			_building_cells.erase(_coords_of[cell])
+
+## Makes the walk grid from the cells. Called once the cells are made, before anything is placed on them.
+func _build_walk() -> void:
+	walk = WalkGrid.new()
+	for road in _road_kinds:
+		walk.add_road_kind(road.speed, road.prefer)
+	var all : Array[Vector2i] = []
+	all.assign(_coords_of.values())
+	walk.build(all, grid_size, _cell_scale)
 
 func _build_cells() -> void:
 	for x in range(grid_size):
@@ -547,6 +693,7 @@ func _load_spawnables() -> Array[Spawnable]:
 	return list
 
 func _process(delta : float) -> void:
+	_serve_paths()
 	var i := 0
 	while i < _meeples.size():
 		if _meeples[i].tick(delta):
@@ -600,7 +747,7 @@ func _spawn(s : Spawnable, blocked := {}) -> Standing:
 	for i in range(SPAWN_ATTEMPTS):
 		var coords : Vector2i = _spots[_rng.randi_range(0, _spots.size() - 1)]
 		var cells := _free_cells(coords, s.footprint)
-		if cells.is_empty() or cells.any(func(c : Cell) -> bool: return blocked.has(c) or _keep_clear.has(c) or c.kept_for != null):
+		if cells.is_empty() or cells.any(func(c : Cell) -> bool: return blocked.has(c) or _keep_clear.has(c) or c.kept_for != null or _roads.has(_coords_of[c])):
 			continue
 		var weight := _spawn_weight(s, coords) * _building_factor(s, coords, building_coords)
 		if _rng.randf() * s.max_weight >= weight:

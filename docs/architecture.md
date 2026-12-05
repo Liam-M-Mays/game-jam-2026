@@ -18,6 +18,7 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [Scene tree of the ground scene](#scene-tree-of-the-ground-scene)
 - [From click to finished building](#from-click-to-finished-building)
 - [Meeple job lifecycle](#meeple-job-lifecycle)
+- [How meeples find their way](#how-meeples-find-their-way)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
 - [Editor tools](#editor-tools)
@@ -48,7 +49,7 @@ flowchart LR
 
     subgraph world ["World: game scene on the giant"]
         buildSystem["BuildSystem: placement mode"]
-        grid["Grid: cells, map generation"]
+        grid["Grid: cells, map generation, where meeples can walk (WalkGrid)"]
         harvestable["Trees, rocks, bushes"]
         drop["Resource drops"]
         building["Buildings"]
@@ -149,6 +150,7 @@ flowchart TD
     back["Back: y-sorted container"]
     grid["Grid (grid.gd)"]
     cells["2,091 cells: plain data, no node"]
+    roadLayer["RoadLayer: draws the roads in one node, under the lit cells, each in its kind's art (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
     objects["Buildings, and the trees, rocks and bushes that are hovered, hit, chosen or growing"]
@@ -172,6 +174,7 @@ flowchart TD
     back --> grid
     back --> buildSystem
     grid --> cells
+    grid --> roadLayer
     grid --> cellLayer
     grid --> rows
     grid --> objects
@@ -275,6 +278,14 @@ stateDiagram-v2
     Work --> Dead: no food, died after an action, slot opens
     Dead --> [*]
 ```
+
+## How meeples find their way
+
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 3.5 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A grid cell's fine cells are the four whose centres are inside it. A fine cell is solid when it is off the world or in a building's walk area. The walk area is `GridObject.walk_cells`, an export in each building's scene: the fine cells of its footprint that block, two columns and two rows per cell, counted from the building's first (back-left) cell. Each row of cells sits 5 pixels further right on the fine columns, so `WalkGrid` finds each row's fine columns from that row's first cell, and a walk area covers the same part of each cell wherever the building stands. Fine cells off the footprint block nothing. Of the buildings only farms have no walk area, so meeples walk over them, as over trees, rocks and bushes. The shipped buildings block only part of their front row and leave its last fine column free, so there is always a gap between two of them; a walk area may block any fine cells of its footprint, and then buildings can wall meeples in. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
+
+A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a walk area, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `prefer` times as long as walking straight. Roads are a small `AStar2D` of their own. Each kind of road is a `Road` scene, like `dirt_path.tscn`, with its own `speed` (how many times faster a meeple walks on it) and `prefer`. A road cell costs the fastest kind's speed over its own speed in the road graph, so the search finds the quickest way along the roads; the trip then counts each piece of road at its own speed and uses the largest `prefer` of the kinds on its way. Each leg of a route carries a road byte, 0 off the roads, else 1 + the kind of road it walks slowest on, and a meeple walks a leg `WalkGrid.leg_speeds[byte]` times faster. A route's road legs end where the kind of road changes, so a slow cell slows only its own piece. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
+
+When `Grid.place` puts down a walk area, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the walk area, so placing a building among thousands of meeples stays cheap.
 
 ## Building construction lifecycle
 
@@ -391,7 +402,7 @@ A building's name is its optional `building_name`, or its file name when that is
 
 ## Class diagrams
 
-Three diagrams cover 64 of the 70 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
+Three diagrams cover 65 of the 71 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
 
 How to read them:
 
@@ -431,6 +442,25 @@ classDiagram
         +add_drop(scene, at): ResourceDrop
         +wake(item): Harvestable
         +nearest_standing(at, accept): Standing
+        +road_kind(scene): int / road_template(kind): Road
+        +has_road(cell) / road_kind_at(cell) / can_have_road(cell)
+        +add_road(cell, kind) / remove_road(cell)
+        +saved_roads() / restore_road(coords, kind)
+        +walk: WalkGrid
+        +path_budget_ms: float = 1.0
+        +queue_path(meeple)
+    }
+    class WalkGrid {
+        +leg_speeds: PackedFloat32Array
+        +build(cells, grid_size, cell_scale)
+        +add_base(obj) / remove_base(obj)
+        +add_road_kind(speed, prefer)
+        +set_road(coords, kind)
+        +find_route(from, to): points and road legs
+        +road_on_line(from, to): road byte
+        +reach_point(goal, stop_cells, from)
+        +may_take_road(from, to) / clear_line(from, to)
+        +is_free(at) / free_point(at)
     }
     class AreaIndex {
         +add(item, at) / remove(item, at) / move(item, from, to)
@@ -457,6 +487,9 @@ classDiagram
     class CellLayer {
         +set_lit(cell, color)
     }
+    class RoadLayer {
+        +MIDDLE, RIGHT_LINK, DOWN_LINK: pieces of a road's art
+    }
     class GridObject {
         +area: Area2D
         +footprint, footprint_depth: int
@@ -467,6 +500,8 @@ classDiagram
         +flash(color)
         +reject()
         +spawn_effect(scene)
+        +walk_cells: Array[Vector2i]
+        +blocks_walking(): bool
         #_on_clicked()
     }
     class BuildSystem {
@@ -479,6 +514,7 @@ classDiagram
         +start_build(scene)
         +end_build()
         +start_move(building)
+        +start_roads(scene)
         +is_building(): bool
     }
     class ResourceDrop {
@@ -541,6 +577,7 @@ classDiagram
         +complete()
         +toggle_paused()
         +can_afford()
+        +places_by_drag(): bool
         +missing() / next_stage_needs()
         +find_work(worker): Job
         +add_worker(meeple) / lose_worker(meeple)
@@ -601,6 +638,13 @@ classDiagram
         +make_store_job(drop): StoreJob
         +trip_ended() / trip_dropped(drop)
         +remove_building()
+    }
+    class Road {
+        +speed: float
+        +prefer: float
+        +tint: Color
+        +places_by_drag(): true
+        +icon(): its art in its tint
     }
     class Lumberjack {
         +chops: PackedScene
@@ -668,6 +712,7 @@ classDiagram
     Building <|-- Barn
     Building <|-- BarnPlot
     Building <|-- Windmill
+    Building <|-- Road
     Hut <|-- StoneHut
     Hut <|-- TownHall
     BarnPlot <|-- Farm
@@ -680,6 +725,10 @@ classDiagram
     Standing ..> StandingRow : drawn by, while still
     Standing ..> Harvestable : node, while awake
     Cell ..> CellLayer : lit by
+    Grid ..> RoadLayer : road kinds by coords, drawn by
+    Grid ..> Road : one copy per kind, out of the tree
+    Grid ..> WalkGrid : walk, where meeples can go and their routes
+    WalkGrid ..> GridObject : walks around its walk_cells
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -730,9 +779,12 @@ classDiagram
         +workplace: Building
         +grid: Grid
         +position: Vector2
+        +way_box: Rect2
         +global_position: Vector2
         +tick(delta): bool
         +move_to(pos, stop_cells)
+        +find_path()
+        +make_way(box)
         +stop()
         +leave_workplace()
         +has_arrived(): bool
@@ -921,12 +973,13 @@ classDiagram
         +OPENING_TIPS, TIPS, FUN_FACTS
     }
     class BuildMenu {
-        +BUILDINGS: 11 PackedScenes
+        +BUILDINGS: 12 PackedScenes, the dirt path last
         +HOTKEYS: 1 to 0 and minus
         +build_system: BuildSystem
         +open() / close()
         +unlocked_names(level)
         +display_name(scene) static
+        +a road entry: start_build, which lays roads (places_by_drag)
     }
     class WorkerPanel {
         +GROUP: worker_panel

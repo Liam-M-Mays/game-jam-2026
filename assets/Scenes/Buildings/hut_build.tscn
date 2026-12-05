@@ -48,6 +48,7 @@ frames = Array[ExtResource("3_phase")]([SubResource("Frame_0"), SubResource("Fra
 min_to_start = Dictionary[String, int]({
 "wood": 3
 })
+walk_cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0)])
 area = NodePath("Area2D")
 footprint = 2
 
