@@ -304,6 +304,8 @@ From `assets/Scripts/Dev/`. Only a debug build has them: `DevMenu` sits under Gr
 - Inspect picks a meeple by its body, or a building by its picture or its cells, and reads `Building.missing()`, `next_stage_needs()`, `construction_state()`, `incoming()`, the pile, silo, farm and barn numbers, and the workers' jobs.
 - Perf splits a frame's time into parts: `Grid.meeple_usec` (meeples), `Grid.path_usec` (routes), `JobSystem.match_usec` (job matching), the rest of `_process` (from the tree's `process_frame` signal to Perf's own `_process`, which runs last), the renderer's measured CPU time, and what is left. Grid and JobSystem measure only in debug builds.
 - Saves keeps three slots in `user://dev_slot_N.dat` through `SaveGame.save_copy`, `load_copy` and `read_copy`, the same gather and restore as the real save, so a slot keeps everything the save keeps. Loading a slot opens the level it was saved in. Delete asks once more before it calls `SaveGame.delete_save`.
+- Scenarios opens ready-made test worlds: a Town Hall level 1 to 5 village, 500 to 10,000 meeples, every building, a rich start, food over the cap (#157), too few homes (#158), and two on the giant. `DevScenarios` (`dev_scenarios.gd`) lists them as data; `ScenarioList` makes their buttons, for this tab and for the main menu's Dev scenarios button (`ScenarioPicker`, debug builds only). `DevScenarios.open` starts a new game in the scenario's level and keeps the scenario's id in a static variable; when that world is made, `ScenarioTools` builds it with the game's own functions: `TownHall.restore_level`, `Grid.place` and `Building.complete` as a save does, `Storage.add_stock`, `Inventory.add`, `CheatTools.give` and `Grid.spawn_meeple`. Code, not save files, so a scenario keeps working when the save changes shape. `SaveGame.open_scenario_next` marks the world: it is never saved over the real save, its game over deletes nothing, and the opening tutorial is skipped. Opening a scenario from a normal game saves that game first.
+- The command line opens a scenario at once: `-- --scenario=hall3`. With `--soak-minutes=3` it prints a line every 30 seconds and quits after that long, for the local soak script (see [ci.md](ci.md#soak-test-local-only)).
 
 ```mermaid
 flowchart LR
@@ -318,6 +320,9 @@ flowchart LR
     inspect["Inspect (inspect_tools.tscn): one building or meeple, readout"]
     perf["Perf (perf_tools.tscn): FPS, counts, frame time by part, readout"]
     saves["Saves (save_tools.tscn): 3 slots, delete the real save"]
+    scenarios["Scenarios (scenario_tools.tscn): builds the scenario a new world was opened for"]
+    scenarioData["DevScenarios: the list, open(id), command line"]
+    picker["Main menu: Dev scenarios button, ScenarioPicker"]
     readouts["Readouts column, top left"]
     game["GameState, Inventory, Storage, Building, TownHall, BuildMenu"]
     jobSystem["JobSystem"]
@@ -334,6 +339,7 @@ flowchart LR
     menu --> inspect
     menu --> perf
     menu --> saves
+    menu --> scenarios
     paths -. commands .-> console
     time -. commands .-> console
     cheats -. commands .-> console
@@ -342,6 +348,7 @@ flowchart LR
     inspect -. commands .-> console
     perf -. commands .-> console
     saves -. commands .-> console
+    scenarios -. commands .-> console
     inspect -. readout .-> readouts
     perf -. readout .-> readouts
     jobs -- "a clicked row" --> inspect
@@ -353,6 +360,11 @@ flowchart LR
     perf --> grid
     perf --> jobSystem
     saves --> saveGame
+    scenarios --> scenarioData
+    picker --> scenarioData
+    scenarioData -- "new world, not saved" --> saveGame
+    scenarios --> game
+    scenarios --> grid
 ```
 
 ## Building construction lifecycle
@@ -401,6 +413,7 @@ stateDiagram-v2
     MainMenu --> Playing: Start calls new_game
     MainMenu --> Ground: Ground world button calls new_game
     MainMenu --> Playing: Continue loads the save
+    MainMenu --> Ground: Dev scenarios, debug builds only
     Playing --> Paused: Esc
     Paused --> Playing: Resume
     Paused --> MainMenu: Menu button saves first
@@ -959,6 +972,7 @@ classDiagram
         +save_and_quit()
         +delete_save()
         +save_copy(path) / load_copy(path) / read_copy(path): dev slots
+        +open_scenario_next() / is_scenario(): dev scenarios are not saved
         +restore_world(grid)
         +is_continued(): bool
     }

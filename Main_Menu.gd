@@ -14,6 +14,9 @@ const GROUND_SCENE := "res://assets/Scenes/Levels/ground.tscn"
 @export var settings_menu: SettingsMenu
 ## Shows the version from Project Settings > Application > Config > Version.
 @export var version_label: Label
+## Dev builds only: opens the list of ready-made test worlds (see DevScenarios).
+@export var scenarios_button: Button
+@export var scenario_picker: ScenarioPicker
 
 
 func _ready() -> void:
@@ -31,6 +34,21 @@ func _ready() -> void:
 	quit_button.pressed.connect(get_tree().quit)
 	if version_label:
 		version_label.text = "v" + str(ProjectSettings.get_setting("application/config/version", "dev"))
+	scenarios_button.visible = OS.is_debug_build()
+	scenarios_button.pressed.connect(scenario_picker.open)
+	_open_command_line_scenario.call_deferred()
+
+
+## A dev build started with -- --scenario=<id> opens that scenario at once, and with --soak-minutes=<n> quits
+## after that long. The soak script uses it. A name that is no scenario quits at once.
+func _open_command_line_scenario() -> void:
+	var id := DevScenarios.command_line_value(DevScenarios.SCENARIO_ARG)
+	if id.is_empty():
+		return
+	DevScenarios.soak_seconds = DevScenarios.command_line_value(DevScenarios.SOAK_ARG).to_float() * 60.0
+	if not DevScenarios.open(id):
+		push_error("There is no dev scenario \"%s\". Try one of: %s" % [id, ", ".join(DevScenarios.ids())])
+		get_tree().quit(1)
 
 
 func _on_continue_pressed() -> void:

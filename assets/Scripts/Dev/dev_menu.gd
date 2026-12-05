@@ -21,6 +21,7 @@ const TOOLS : Array[PackedScene] = [
 	preload("res://assets/Scenes/Dev/inspect_tools.tscn"),
 	preload("res://assets/Scenes/Dev/perf_tools.tscn"),
 	preload("res://assets/Scenes/Dev/save_tools.tscn"),
+	preload("res://assets/Scenes/Dev/scenario_tools.tscn"),
 ]
 ## The key left of 1: ` on most keyboards, § on a European Mac. Not F3: on a Mac that key shows Mission Control.
 const MENU_KEYS : Array[Key] = [KEY_QUOTELEFT, KEY_SECTION]
