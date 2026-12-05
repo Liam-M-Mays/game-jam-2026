@@ -3,10 +3,11 @@ class_name WalkGrid
 ## Where meeples can walk, and the routes they take. Grid owns one, as `walk`.
 ##
 ## The world is cut into fine cells of 3.5 by 2.5 art pixels: two across a grid cell and two down it.
-## A fine cell is solid when it is off the world or its centre is inside a building's base. A base is
-## kept inside its own cells, 1.75 pixels in from their sides and off their front half, so between two
-## buildings there is always a free fine cell and buildings never wall anything off. Only the world's
-## shape can cut one part off from another, as on the giant.
+## The fine cells of a grid cell are the ones whose centres are inside it. A fine cell is solid when it
+## is off the world or in a building's walk area: the fine cells of its footprint that its walk_cells
+## list (see GridObject). The shipped buildings block only part of their front row, so between two of
+## them there is always a free fine cell, but a walk area may block any fine cells of its footprint,
+## and buildings can then wall meeples in.
 ##
 ## A trip walks straight when nothing is in the way. Otherwise it is searched on the fine cells and
 ## pulled straight wherever the line is clear. A long trip goes by road when walking to the road,
@@ -23,8 +24,6 @@ const ORIGIN := Vector2(-4.0, -2.5)
 ## The cost of every fine cell. Below 1 the search trusts its guess of what is left more: it is much
 ## faster and a little less straight, and the pulling straight hides that.
 const WEIGHT := 0.8
-## How far a base keeps from the sides of its cells, and from their top and bottom edges, in art pixels.
-const MARGIN := Vector2(1.75, 1.25)
 ## A grid cell is 7 by 5 art pixels.
 const CELL_SIZE := Vector2(7.0, 5.0)
 ## About how far one cell is from the next, in art pixels, for distances counted in cells.
@@ -42,7 +41,7 @@ const FREE_RINGS := 12
 ## A fine cell that is not anywhere.
 const NOWHERE := Vector2i(-1000000, -1000000)
 ## A world with fewer fine cells than this, like the giant's, works out its parts again after every
-## base that comes or goes. It takes a few milliseconds there.
+## walk area that comes or goes. It takes a few milliseconds there.
 const SMALL_WORLD := 200000
 
 ## How much faster a meeple walks on a road. Grid sets it from MeepleLook.
@@ -64,11 +63,11 @@ var _solid := PackedByteArray()
 var _off := PackedByteArray()
 ## One byte per fine cell: 1 on a road.
 var _road := PackedByteArray()
-## The solid fine cells of each base, by the instance id of its building.
-var _bases : Dictionary[int, Rect2i] = {}
-## The free runs of fine cells in each row and the part of the world each run is in. A base can only cut
-## a part off, or join two, next to the world's edge, so they are made again, when next asked for,
-## only after a base there comes or goes. Elsewhere the runs from before still answer right.
+## The solid fine cells of each walk area, by the instance id of its building.
+var _bases : Dictionary[int, Array] = {}
+## The free runs of fine cells in each row and the part of the world each run is in. They are made
+## again, when next asked for, after a walk area comes or goes that might cut a part off or join two
+## (see _may_cut). Otherwise the runs from before still answer right.
 var _labels_dirty := true
 var _row_runs := PackedInt32Array()
 var _run_a := PackedInt32Array()
@@ -171,31 +170,35 @@ func finish_load() -> void:
 	_relabel()
 	_group_roads()
 
-## Makes the base of `obj` solid, if it has one. Grid calls this when it places `obj`.
+## Makes the walk area of `obj` solid, if it has one. Grid calls this when it places `obj`.
 func add_base(obj : GridObject) -> void:
 	remove_base(obj)
 	if not obj.blocks_walking() or obj.cells.is_empty():
 		return
-	var ids := _base_ids(obj)
-	if not ids.has_area():
+	var ids := _area_ids(obj)
+	if ids.is_empty():
 		return
 	_bases[obj.get_instance_id()] = ids
 	_set_solid(ids, true)
-	_labels_dirty = _labels_dirty or _near_edge(ids)
+	_labels_dirty = _labels_dirty or _may_cut(ids)
 
-## Frees the base of `obj` again. Grid calls this when it lifts `obj`.
+## Frees the walk area of `obj` again. Grid calls this when it lifts `obj`.
 func remove_base(obj : GridObject) -> void:
 	var id := obj.get_instance_id()
 	if _bases.has(id):
-		_set_solid(_bases[id], false)
-		_labels_dirty = _labels_dirty or _near_edge(_bases[id])
+		var ids : Array[Vector2i] = []
+		ids.assign(_bases[id])
+		_set_solid(ids, false)
+		_labels_dirty = _labels_dirty or _may_cut(ids)
 		_bases.erase(id)
 
-## The box the base of `obj` makes solid, in Grid's space. Empty when it blocks nothing.
+## The box around the fine cells the walk area of `obj` makes solid, in Grid's space. Empty when it blocks nothing.
 func base_box(obj : GridObject) -> Rect2:
-	var ids : Rect2i = _bases.get(obj.get_instance_id(), Rect2i())
-	if not ids.has_area():
+	var cells : Array[Vector2i] = []
+	cells.assign(_bases.get(obj.get_instance_id(), []))
+	if cells.is_empty():
 		return Rect2()
+	var ids := _ids_box(cells)
 	var corner := ORIGIN + Vector2(ids.position) * STEP
 	return Rect2(corner * _scale, Vector2(ids.size) * STEP * _scale)
 
@@ -491,9 +494,17 @@ func _region(f : Vector2i) -> int:
 	if _labels_dirty:
 		_relabel()
 	var label := _label_at(f)
-	# A fine cell a base freed since the runs were made. The fine cell in front of it is never under a
-	# base, so it is in a run, and in the same part.
-	return label if label >= 0 else _label_at(f + Vector2i(0, 1))
+	# A fine cell a walk area freed since the runs were made. Such an area was a box with free fine
+	# cells all round it, else the runs would be made again, so the first fine cell in a run below it
+	# is in the same part.
+	var below := f
+	while label < 0 and _is_free(below):
+		below.y += 1
+		label = _label_at(below)
+	if label < 0:
+		_relabel()
+		label = _label_at(f)
+	return label
 
 ## The label of the run that holds `f`, or -1.
 func _label_at(f : Vector2i) -> int:
@@ -610,37 +621,49 @@ func _box_ids(box : Rect2) -> Rect2i:
 	var y1 := _first_centre(box.end.y, ORIGIN.y, STEP.y)
 	return Rect2i(x0, y0, maxi(x1 - x0, 0), maxi(y1 - y0, 0))
 
-## The fine cells the base of `obj` makes solid. Whatever the base says, it is kept inside the
-## building's front row of cells, MARGIN in from their edges. The base is measured from the first cell.
-func _base_ids(obj : GridObject) -> Rect2i:
-	var front := obj.cells[0].position
-	for cell in obj.cells:
-		if cell.position.y > front.y or (cell.position.y == front.y and cell.position.x < front.x):
-			front = cell.position
-	var across := 0
-	for cell in obj.cells:
-		if cell.position.y == front.y:
-			across += 1
-	var corner := front / _scale + ORIGIN + MARGIN
-	var allowed := Rect2(corner, Vector2(CELL_SIZE.x * across, CELL_SIZE.y) - MARGIN * 2.0)
-	var base := obj.walk_base()
-	return _box_ids(Rect2(obj.cells[0].position / _scale + base.position, base.size).intersection(allowed))
+## The fine cells the walk area of `obj` makes solid. walk_cells counts two fine columns and two
+## fine rows per cell from the first cell. Each row of cells is 5 pixels right of the row above, so the
+## fine columns of each row are found afresh from that row's first cell, and a walk area lands on the
+## same part of each cell wherever the building stands. Fine cells off the footprint are left out.
+func _area_ids(obj : GridObject) -> Array[Vector2i]:
+	var first := obj.cells[0].position / _scale
+	var ids : Array[Vector2i] = []
+	for c in obj.walk_cells:
+		if c.x < 0 or c.y < 0 or c.x >= 2 * obj.footprint or c.y >= 2 * obj.footprint_depth:
+			continue
+		var row := c.y / 2
+		var corner := _box_ids(Rect2(first + Vector2(CELL_SIZE.y, CELL_SIZE.y) * row + ORIGIN, CELL_SIZE)).position
+		var f := corner + Vector2i(c.x, c.y - 2 * row)
+		if _inside(f) and _off[_index(f)] == 0 and not ids.has(f):
+			ids.append(f)
+	return ids
 
-func _set_solid(ids : Rect2i, on : bool) -> void:
-	_astar.fill_solid_region(ids, on)
-	for j in range(ids.position.y, ids.end.y):
-		for i in range(ids.position.x, ids.end.x):
-			if _inside(Vector2i(i, j)):
-				_solid[_index(Vector2i(i, j))] = 1 if on else 0
+## The smallest box of fine cells that holds all of `ids`, which is not empty.
+func _ids_box(ids : Array[Vector2i]) -> Rect2i:
+	var box := Rect2i(ids[0], Vector2i.ONE)
+	for f in ids:
+		box = box.merge(Rect2i(f, Vector2i.ONE))
+	return box
 
-## True when a fine cell next to `ids` is off the world, or the world is small.
-func _near_edge(ids : Rect2i) -> bool:
+func _set_solid(ids : Array[Vector2i], on : bool) -> void:
+	for f in ids:
+		_astar.set_point_solid(f, on)
+		_solid[_index(f)] = 1 if on else 0
+
+## True when making the fine cells `ids` solid, or freeing them, might cut a part of the world off or
+## join two, so the parts must be worked out again. A box of fine cells with free fine cells all round
+## it cannot. In a small world it is always true, since working the parts out there is quick.
+func _may_cut(ids : Array[Vector2i]) -> bool:
 	if _w * _h < SMALL_WORLD:
 		return true
-	var ring := ids.grow(1)
+	var box := _ids_box(ids)
+	if box.get_area() != ids.size():
+		return true
+	var ring := box.grow(1)
 	for j in range(ring.position.y, ring.end.y):
 		for i in range(ring.position.x, ring.end.x):
-			if not _inside(Vector2i(i, j)) or _off[_index(Vector2i(i, j))] == 1:
+			var f := Vector2i(i, j)
+			if not box.has_point(f) and (not _inside(f) or _solid[_index(f)] == 1):
 				return true
 	return false
 

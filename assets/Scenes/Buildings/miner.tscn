@@ -67,6 +67,7 @@ min_to_start = Dictionary[String, int]({
 required_town_hall_level = 3
 description = "Its worker breaks the nearest rock and leaves the stone on the ground. A small rock costs 1 food, a big one 2."
 worker_slots = 1
+walk_cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0)])
 area = NodePath("Area2D")
 footprint = 2
 
@@ -75,11 +76,3 @@ footprint = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1930457128]
 position = Vector2(3.5, -3.5)
 shape = SubResource("RectangleShape2D_1")
-
-[node name="Base" type="ReferenceRect" parent="." unique_id=288734411]
-offset_left = -1.0
-offset_top = -2.5
-offset_right = 8.0
-offset_bottom = 1.0
-mouse_filter = 2
-border_width = 0.1

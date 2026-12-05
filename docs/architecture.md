@@ -280,11 +280,11 @@ stateDiagram-v2
 
 ## How meeples find their way
 
-From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 3.5 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A fine cell is solid when it is off the world or its centre is inside a building's base. The base is a `ReferenceRect` named `Base` in each building's scene, shown only in the editor; `GridObject.walk_base()` reads it. Of the buildings only farms have none, so meeples walk over them, as over trees, rocks and bushes. `WalkGrid` keeps every base inside its building's front row of cells, 1.75 pixels in from their sides and off their front half, so there is always a gap between two buildings and nothing can be walled off. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 3.5 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A grid cell's fine cells are the four whose centres are inside it. A fine cell is solid when it is off the world or in a building's walk area. The walk area is `GridObject.walk_cells`, an export in each building's scene: the fine cells of its footprint that block, two columns and two rows per cell, counted from the building's first (back-left) cell. Each row of cells sits 5 pixels further right on the fine columns, so `WalkGrid` finds each row's fine columns from that row's first cell, and a walk area covers the same part of each cell wherever the building stands. Fine cells off the footprint block nothing. Of the buildings only farms have no walk area, so meeples walk over them, as over trees, rocks and bushes. The shipped buildings block only part of their front row and leave its last fine column free, so there is always a gap between two of them; a walk area may block any fine cells of its footprint, and then buildings can wall meeples in. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
 
-A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a base, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `Grid.road_prefer` times as long as walking straight; roads are a small `AStar2D` of their own, and a meeple walks `MeepleLook.road_speed` times faster on them. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
+A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a walk area, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `Grid.road_prefer` times as long as walking straight; roads are a small `AStar2D` of their own, and a meeple walks `MeepleLook.road_speed` times faster on them. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
 
-When `Grid.place` puts down a base, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the base, so placing a building among thousands of meeples stays cheap.
+When `Grid.place` puts down a walk area, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the walk area, so placing a building among thousands of meeples stays cheap.
 
 ## Building construction lifecycle
 
@@ -449,7 +449,7 @@ classDiagram
         +flash(color)
         +reject()
         +spawn_effect(scene)
-        +walk_base(): Rect2 from its Base child
+        +walk_cells: Array[Vector2i]
         +blocks_walking(): bool
         #_on_clicked()
     }
@@ -664,7 +664,7 @@ classDiagram
     Cell ..> CellLayer : lit by
     Grid ..> RoadLayer : roads by coords, drawn by
     Grid ..> WalkGrid : walk, where meeples can go and their routes
-    WalkGrid ..> GridObject : walks around its base
+    WalkGrid ..> GridObject : walks around its walk_cells
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
