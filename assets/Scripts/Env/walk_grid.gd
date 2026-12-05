@@ -210,6 +210,7 @@ func base_box(obj : GridObject) -> Rect2:
 ## Adds a kind of road whose meeples walk `speed` times faster and go `prefer` times as long to use it.
 ## Kinds are numbered from 0 in the order they are added. Grid adds each kind the first time it is used.
 func add_road_kind(speed : float, prefer : float) -> void:
+	speed = maxf(speed, Road.MIN_SPEED)
 	leg_speeds.append(speed)
 	_prefers.append(prefer)
 	_most_prefer = maxf(_most_prefer, prefer)

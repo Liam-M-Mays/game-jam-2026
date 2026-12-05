@@ -8,12 +8,14 @@ class_name Road
 
 ## The part of the art the build menu shows: a middle piece with a link on each side.
 const ICON_REGION := Rect2i(0, 1, 17, 3)
+## The slowest a road may be. A speed of 0 would leave meeples standing still on it.
+const MIN_SPEED := 0.1
 
-## How many times faster a meeple walks on it. Each road's scene sets its own.
-@export var speed := 1.0
+## How many times faster a meeple walks on it. Each road's scene sets its own. WalkGrid never goes below MIN_SPEED.
+@export_range(0.1, 5.0, 0.05, "or_greater") var speed := 1.0
 ## A trip takes the roads when going by road takes at most this many times as long as walking
 ## straight. Above 1, meeples go a little out of their way to walk on it.
-@export var prefer := 1.0
+@export_range(1.0, 2.0, 0.01, "or_greater") var prefer := 1.0
 ## The road's colour. Its art is white and drawn in this colour. The texture has its pieces where
 ## paths.png has them (see RoadLayer).
 @export var tint := Color.WHITE
@@ -29,17 +31,6 @@ func can_afford() -> bool:
 ## A road is never a building on the grid, so there is nothing to move. A stroke takes roads off.
 func can_move() -> bool:
 	return false
-
-## Meeples walk on roads, never around them.
-func blocks_walking() -> bool:
-	return false
-
-## Lays this kind of road on `at_cells` as data. The node itself is not kept.
-func put_down(at_grid : Grid, at_cells : Array[Cell]) -> void:
-	var kind := at_grid.road_kind(load(scene_file_path))
-	for cell in at_cells:
-		at_grid.add_road(cell, kind)
-	queue_free()
 
 ## Its art in its tint, for the build menu.
 func icon() -> Texture2D:

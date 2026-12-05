@@ -592,7 +592,6 @@ classDiagram
         +prefer: float
         +tint: Color
         +places_by_drag(): true
-        +put_down(grid, cells): lays roads as data
         +icon(): its art in its tint
     }
     class Lumberjack {
