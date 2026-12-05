@@ -18,7 +18,8 @@ const PATH := "user://savegame.dat"
 ## Bump when the saved data changes shape. An older save is not loaded.
 const VERSION := 1
 const AUTO_SAVE_SECONDS := {"Every 5 min": 300.0, "Every 10 min": 600.0}
-## The road a save from before roads had kinds laid everywhere: its roads were a plain list of coords.
+## The first kind of road. A save keeps its roads as a plain list of coords under "roads", as saves did
+## before roads had kinds, so a branch with the old roads code can still load it. Other kinds go under "road_kinds".
 const DIRT_PATH := "res://assets/Scenes/Buildings/dirt_path.tscn"
 
 ## Where the save goes. Tests point it somewhere else.
@@ -146,6 +147,9 @@ func _read() -> Dictionary:
 
 func _gather(grid: Grid) -> Dictionary:
 	var buildings := _saved_buildings(grid)
+	var roads := grid.saved_roads()
+	var dirt : Array = roads.get(DIRT_PATH, [])
+	roads.erase(DIRT_PATH)
 	var index_of := {}
 	for i in buildings.size():
 		index_of[buildings[i]] = i
@@ -157,7 +161,8 @@ func _gather(grid: Grid) -> Dictionary:
 		"speed": GameState.speed_index(),
 		"tips": GameState.tips_shown(),
 		"standing": [],
-		"roads": grid.saved_roads(),
+		"roads": dirt,
+		"road_kinds": roads,
 		"buildings": [],
 		"meeples": [],
 		"drops": [],
@@ -304,7 +309,8 @@ func restore_world(grid: Grid) -> void:
 	_restoring = true
 	for entry in data.get("standing", []):
 		_restore_standing(grid, entry)
-	_restore_roads(grid, data.get("roads", {}))
+	_restore_roads(grid, data.get("roads", []))
+	_restore_roads(grid, data.get("road_kinds", {}))
 	var buildings: Array = []
 	for entry in data.get("buildings", []):
 		buildings.append(_restore_building(grid, entry, buildings))
@@ -338,7 +344,8 @@ func restore_world(grid: Grid) -> void:
 		_restore_camera.call_deferred(data["camera"])
 
 
-## Puts back the roads: the coords of each by the path of its kind's scene. A kind whose scene is gone is left out.
+## Puts back the roads in `roads`: the coords of each by the path of its kind's scene, or a plain list of
+## coords, which are dirt path. A kind whose scene is gone is left out.
 func _restore_roads(grid: Grid, roads: Variant) -> void:
 	if roads is Array:
 		roads = {DIRT_PATH: roads}

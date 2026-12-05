@@ -119,11 +119,8 @@ func _comparable(data : Dictionary) -> Dictionary:
 	buildings.sort_custom(func(a, b) -> bool: return str(a["cells"]) < str(b["cells"]))
 	var drops : Array = data["drops"].map(func(d) -> String: return d["kind"])
 	drops.sort()
-	var roads : Array = []
-	for path in data["roads"]:
-		for coords in data["roads"][path]:
-			roads.append([path, coords])
-	roads.sort_custom(func(a, b) -> bool: return str(a) < str(b))
+	var roads : Array = data["roads"].duplicate()
+	roads.sort()
 	return {
 		"seed": data["seed"],
 		"stored": data["stored"],
