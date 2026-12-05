@@ -11,18 +11,15 @@ class_name SpawnTools
 ## Harvestable.remove_now, ResourceDrop.consume and Meeple.die to take away, so the meeples, the Standing data,
 ## the AreaIndex and Inventory stay right.
 
-## What can be placed: the word the console takes, the name the list shows, its plural, and a tree, rock or bush
-## scene or a drop kind.
-const THINGS : Array[Dictionary] = [
-	{"word": "meeple", "name": "Meeple", "plural": "meeples"},
-	{"word": "tree", "name": "Tree", "plural": "trees", "scene": "res://assets/Scenes/Resources/tree.tscn"},
-	{"word": "bigtree", "name": "Big tree", "plural": "big trees", "scene": "res://assets/Scenes/Resources/big-tree.tscn"},
-	{"word": "rock", "name": "Rock", "plural": "rocks", "scene": "res://assets/Scenes/Resources/rock.tscn"},
-	{"word": "bigrock", "name": "Big rock", "plural": "big rocks", "scene": "res://assets/Scenes/Resources/big-rock.tscn"},
-	{"word": "bush", "name": "Berry bush", "plural": "berry bushes", "scene": "res://assets/Scenes/Resources/george_bush.tscn"},
-	{"word": "wood", "name": "Wood drop", "plural": "wood drops", "drop": "wood"},
-	{"word": "stone", "name": "Stone drop", "plural": "stone drops", "drop": "stone"},
-]
+## Names for the trees, rocks and bushes the game started with, so their console words stay the same.
+## A tree, rock or bush made later (the editor's New resource) gets its word and name from its file name.
+const KNOWN_NAMES : Dictionary[String, Dictionary] = {
+	"tree": {"word": "tree", "name": "Tree", "plural": "trees"},
+	"big-tree": {"word": "bigtree", "name": "Big tree", "plural": "big trees"},
+	"rock": {"word": "rock", "name": "Rock", "plural": "rocks"},
+	"big-rock": {"word": "bigrock", "name": "Big rock", "plural": "big rocks"},
+	"george_bush": {"word": "bush", "name": "Berry bush", "plural": "berry bushes"},
+}
 ## How far out, in cells, placing looks for free ground.
 const MAX_REACH_CELLS := 30
 const BRUSH_COLOR := Color(1.0, 0.45, 0.35, 0.9)
@@ -37,6 +34,9 @@ enum Mode { OFF, PLACE, CLEAR }
 @export var meeples_box : CheckBox
 @export var clear_button : Button
 
+## What can be placed: the word the console takes, the name the list shows, its plural, and a tree, rock or bush
+## scene or a drop kind. Meeples first, then every tree, rock and bush the world grows (Grid.spawnables), then drops.
+var things : Array[Dictionary] = []
 var _mode := Mode.OFF
 ## Where the clear brush last cleared, in Grid's space, so a drag clears again only once it has moved on.
 var _last_clear := Vector2.INF
@@ -44,7 +44,8 @@ var _last_clear := Vector2.INF
 var _mouse_screen := Vector2.INF
 
 func _ready() -> void:
-	for thing in THINGS:
+	things = _list_things()
+	for thing in things:
 		thing_list.add_item(thing["name"])
 	place_button.toggled.connect(func(on : bool) -> void: _set_mode(Mode.PLACE if on else Mode.OFF))
 	clear_button.toggled.connect(func(on : bool) -> void: _set_mode(Mode.CLEAR if on else Mode.OFF))
@@ -97,7 +98,7 @@ func _draw() -> void:
 	else:
 		draw_circle(mouse, 4.0 * px, PLACE_COLOR, false, 2.0 * px)
 
-## Puts `count` of the thing named `word` (see THINGS) near `at`, in Grid's space. Returns what it did.
+## Puts `count` of the thing named `word` (see things) near `at`, in Grid's space. Returns what it did.
 func place(word : String, count : int, at : Vector2) -> String:
 	var thing := _thing(word)
 	if thing.is_empty():
@@ -189,34 +190,57 @@ func _set_mode(mode : Mode) -> void:
 
 func _show_status() -> void:
 	if _mode == Mode.PLACE:
-		menu.take_mouse(self, "Place %s: left click the ground.\nEsc or a right click stops." % _how_many(THINGS[thing_list.selected], int(amount_box.value)))
+		menu.take_mouse(self, "Place %s: left click the ground.\nEsc or a right click stops." % _how_many(things[thing_list.selected], int(amount_box.value)))
 	elif _mode == Mode.CLEAR:
 		var also := " Meeples too!" if meeples_box.button_pressed else ""
 		menu.take_mouse(self, "Clear brush, %d cells wide: click or drag on the ground.%s\nEsc or a right click stops." % [int(radius_box.value), also])
 
 ## "1 tree" or "10 trees".
+## Meeples, every tree, rock and bush in Grid.spawnables that the world grows, and the drops.
+## Grid.restore_standing places only those, so a scene the world does not grow is left out.
+func _list_things() -> Array[Dictionary]:
+	var list : Array[Dictionary] = [{"word": "meeple", "name": "Meeple", "plural": "meeples"}]
+	for scene in grid.spawnables:
+		if scene == null:
+			continue
+		var template := scene.instantiate()
+		var grows := template is Harvestable and (template as Harvestable).target_count > 0
+		template.free()
+		if not grows:
+			continue
+		var file := scene.resource_path.get_file().get_basename()
+		var thing : Dictionary = KNOWN_NAMES.get(file, {}).duplicate()
+		if thing.is_empty():
+			var name := file.replace("-", " ").replace("_", " ").capitalize()
+			thing = {"word": file.replace("-", "").replace("_", "").to_lower(), "name": name, "plural": name.to_lower() + "s"}
+		thing["scene"] = scene.resource_path
+		list.append(thing)
+	list.append({"word": "wood", "name": "Wood drop", "plural": "wood drops", "drop": "wood"})
+	list.append({"word": "stone", "name": "Stone drop", "plural": "stone drops", "drop": "stone"})
+	return list
+
 static func _how_many(thing : Dictionary, count : int) -> String:
 	return "%d %s" % [count, thing["plural"] if count != 1 else thing["name"].to_lower()]
 
 func _thing(word : String) -> Dictionary:
-	for thing in THINGS:
+	for thing in things:
 		if thing["word"] == word.to_lower():
 			return thing
 	return {}
 
 func _thing_word() -> String:
-	return THINGS[thing_list.selected]["word"]
+	return things[thing_list.selected]["word"]
 
 func _words() -> PackedStringArray:
 	var words := PackedStringArray()
-	for thing in THINGS:
+	for thing in things:
 		words.append(thing["word"])
 	return words
 
 func _spawn_command(args : PackedStringArray) -> String:
 	if args.is_empty():
 		return DevConsole.ERROR + "say what to place, like: spawn tree 10. Things: %s" % ", ".join(_words())
-	var index := THINGS.find(_thing(args[0]))
+	var index := things.find(_thing(args[0]))
 	if index < 0:
 		return DevConsole.ERROR + "there is no thing called \"%s\". Try: %s" % [args[0], ", ".join(_words())]
 	var count := 1
@@ -227,7 +251,7 @@ func _spawn_command(args : PackedStringArray) -> String:
 	thing_list.select(index)
 	amount_box.value = count
 	_set_mode(Mode.PLACE)
-	var text := "Now left click the ground to place %s. Esc or right click stops." % _how_many(THINGS[index], int(amount_box.value))
+	var text := "Now left click the ground to place %s. Esc or right click stops." % _how_many(things[index], int(amount_box.value))
 	return text + _capped_text(count, amount_box)
 
 func _clear_command(args : PackedStringArray) -> String:
