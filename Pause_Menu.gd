@@ -41,6 +41,10 @@ func close() -> void:
 
 
 func _on_retry_pressed() -> void:
+	# A dev test world starts again as a test world, so it never saves over the real save.
+	if SaveGame.is_scenario():
+		DevScenarios.retry()
+		return
 	GameState.new_game()
 	SceneFader.change_scene()
 

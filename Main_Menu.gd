@@ -40,15 +40,18 @@ func _ready() -> void:
 
 
 ## A dev build started with -- --scenario=<id> opens that scenario at once, and with --soak-minutes=<n> quits
-## after that long. The soak script uses it. A name that is no scenario quits at once.
+## after that long. The soak script uses it. A name that is no scenario quits at once. Only on the first visit to
+## the main menu: going back to it later does not open the scenario again.
 func _open_command_line_scenario() -> void:
-	var id := DevScenarios.command_line_value(DevScenarios.SCENARIO_ARG)
+	var id := DevScenarios.take_command_line_scenario()
 	if id.is_empty():
 		return
-	DevScenarios.soak_seconds = DevScenarios.command_line_value(DevScenarios.SOAK_ARG).to_float() * 60.0
-	if not DevScenarios.open(id):
+	if DevScenarios.find(id).is_empty():
 		push_error("There is no dev scenario \"%s\". Try one of: %s" % [id, ", ".join(DevScenarios.ids())])
 		get_tree().quit(1)
+		return
+	DevScenarios.soak_seconds = DevScenarios.command_line_value(DevScenarios.SOAK_ARG).to_float() * 60.0
+	DevScenarios.open(id)
 
 
 func _on_continue_pressed() -> void:

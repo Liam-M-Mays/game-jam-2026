@@ -12,7 +12,8 @@ extends Node
 ## When: going back to the main menu, quitting, and on the Auto-save timer from Settings.
 ## Game over deletes the save, and Start asks before replacing it.
 ## The dev tools' save slots write and load copies in files of their own (save_copy, load_copy), the same way.
-## A dev scenario (see DevScenarios) is never saved over the real save, and its game over leaves the real save alone.
+## A dev scenario (see DevScenarios), or a world loaded from a dev slot, is never saved over the real save, and its
+## game over leaves the real save alone.
 
 signal saved
 
@@ -30,7 +31,8 @@ var _grid : Grid = null
 var _continued := false
 var _game_over := false
 var _since_save := 0.0
-## True while the open world is a dev scenario: it is not saved, and its game over deletes nothing.
+## True while the open world is a dev scenario or loaded from a dev slot: it is not saved, and its game over
+## deletes nothing.
 var _scenario := false
 var _scenario_next := false
 
@@ -79,9 +81,13 @@ func save_copy(file_path: String) -> bool:
 
 
 ## Loads the save at `file_path` and opens its level, as Continue does. The dev tools' save slots use it.
+## The world it opens is a test world, like a dev scenario: it is never saved over the real save.
 ## False when there is no save there it can read.
 func load_copy(file_path: String) -> bool:
-	return _open(_read(file_path))
+	if not _open(_read(file_path)):
+		return false
+	open_scenario_next()
+	return true
 
 
 ## Reads the save at `file_path`, for the dev tools' save slots. Empty when there is none it can read.
@@ -151,7 +157,7 @@ func open_scenario_next() -> void:
 	_scenario_next = true
 
 
-## True while the open world is a dev scenario.
+## True while the open world is a dev scenario, or was loaded from a dev slot.
 func is_scenario() -> bool:
 	return _scenario
 

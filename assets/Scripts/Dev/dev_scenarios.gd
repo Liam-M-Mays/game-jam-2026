@@ -70,6 +70,11 @@ static var pending := ""
 ## How long the game runs once the scenario is built, before it quits, in seconds of real time. 0 runs on.
 ## Set from the command line for the soak script, which watches the log.
 static var soak_seconds := 0.0
+## The scenario the open test world was built from, for the game-over menu's Retry. Empty for a world loaded
+## from a dev slot.
+static var current := ""
+## True once the command line's scenario was taken, so going back to the main menu does not open it again.
+static var _command_line_taken := false
 
 ## The scenario with `id`, or an empty Dictionary.
 static func find(id : String) -> Dictionary:
@@ -95,16 +100,34 @@ static func full_name(scenario : Dictionary) -> String:
 	return scenario["button"]
 
 ## Starts a new game in the scenario's level and builds the scenario there. False when there is no such scenario,
-## or debug tools are off. The real save is left alone.
+## debug tools are off, or the screen is still changing. The real save is left alone.
 static func open(id : String) -> bool:
 	var scenario := find(id)
-	if scenario.is_empty() or not OS.is_debug_build():
+	if scenario.is_empty() or not OS.is_debug_build() or SceneFader.is_busy():
 		return false
 	pending = scenario["id"]
+	current = pending
 	GameState.new_game()
 	SaveGame.open_scenario_next()
 	SceneFader.change_scene(scenario["level"])
 	return true
+
+## Starts the open test world again, for the game-over menu's Retry: the scenario it was built from, or a blank
+## test world in the same level when it was loaded from a dev slot. Either way it is never saved over the real save.
+static func retry() -> void:
+	if SceneFader.is_busy() or (not current.is_empty() and open(current)):
+		return
+	GameState.new_game()
+	SaveGame.open_scenario_next()
+	SceneFader.change_scene()
+
+## The scenario the command line names (-- --scenario=<id>), the first time only, so going back to the main menu
+## does not open it again. Empty when there is none.
+static func take_command_line_scenario() -> String:
+	if _command_line_taken:
+		return ""
+	_command_line_taken = true
+	return command_line_value(SCENARIO_ARG)
 
 ## What the command line says after `prefix`, like "meeples5000" for --scenario=, or empty.
 ## Only in a debug build: an exported game takes no dev words.

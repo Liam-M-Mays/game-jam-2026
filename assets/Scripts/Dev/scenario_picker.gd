@@ -16,8 +16,8 @@ func open() -> void:
 	show()
 
 func _on_picked(id : String) -> void:
-	hide()
-	DevScenarios.open(id)
+	if DevScenarios.open(id):
+		hide()
 
 func _unhandled_input(event : InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):

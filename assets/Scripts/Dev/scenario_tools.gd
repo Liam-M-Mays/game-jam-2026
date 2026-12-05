@@ -62,6 +62,8 @@ func open_scenario(id : String) -> String:
 	var scenario := DevScenarios.find(id)
 	if scenario.is_empty():
 		return DevConsole.ERROR + "there is no scenario \"%s\". Type scenario to see them all." % id
+	if SceneFader.is_busy():
+		return DevConsole.ERROR + "the screen is still changing. Try again in a moment."
 	SaveGame.save_now()
 	# Held still while the screen fades, as the pause menu's Retry does, so the old world does not run on the new stock.
 	get_tree().paused = true
@@ -95,6 +97,7 @@ func build(scenario : Dictionary) -> String:
 		var silos := get_tree().get_nodes_in_group(Silo.GROUP)
 		if not silos.is_empty():
 			(silos[0] as Silo).remove_building()
+			placed -= 1
 	var cheats := menu.find_tool(CheatTools) as CheatTools
 	for kind in ["wood", "stone"]:
 		if scenario.get(kind, 0) > 0 and cheats != null:
@@ -237,7 +240,7 @@ func _add_meeples(hall : TownHall, count : int) -> void:
 
 func _show_now() -> void:
 	if SaveGame.is_scenario():
-		now_label.text = "You are in a scenario. It is never saved over your real save."
+		now_label.text = "You are in a test world, from a scenario or a dev slot. It is never saved over your real save."
 	else:
 		now_label.text = "You are in a normal game. Opening a scenario saves it first."
 

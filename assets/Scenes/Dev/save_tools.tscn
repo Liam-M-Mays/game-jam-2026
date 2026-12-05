@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://assets/Scripts/Dev/save_tools.gd" id="1_saves"]
 
-[node name="SaveTools" type="Node2D" node_paths=PackedStringArray("slot_rows", "real_label", "delete_button", "confirm_box", "yes_button", "no_button", "page")]
+[node name="SaveTools" type="Node2D" node_paths=PackedStringArray("slot_rows", "real_label", "delete_button", "confirm_box", "yes_button", "no_button", "real_note", "page")]
 script = ExtResource("1_saves")
 slot_rows = NodePath("Page/Slots")
 real_label = NodePath("Page/Real")
@@ -10,6 +10,7 @@ delete_button = NodePath("Page/Delete")
 confirm_box = NodePath("Page/Confirm")
 yes_button = NodePath("Page/Confirm/Yes")
 no_button = NodePath("Page/Confirm/No")
+real_note = NodePath("Page/RealNote")
 title = "Saves"
 page = NodePath("Page")
 
@@ -27,8 +28,8 @@ layout_mode = 2
 
 [node name="SlotsNote" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Slots are kept apart from the real save. Load opens the world the slot was saved in."
+theme_override_font_sizes/font_size = 20
+text = "Slots are kept apart from the real save. Load opens the slot as a test world, which never saves over the real save."
 autowrap_mode = 3
 
 [node name="Gap" type="HSeparator" parent="Page"]
@@ -72,6 +73,6 @@ text = "No, keep it"
 
 [node name="RealNote" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Going back to the menu or quitting saves the game you are in again, as always."
+theme_override_font_sizes/font_size = 20
+text = "You are in a normal game: going back to the menu or quitting saves it, as always."
 autowrap_mode = 3
