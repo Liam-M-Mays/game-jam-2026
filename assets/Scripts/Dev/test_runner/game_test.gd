@@ -3,7 +3,7 @@ extends RefCounted
 ## The base of every test script.
 ##
 ## A test script is a file named [code]test_<something>.gd[/code] in a
-## [code]tests/[/code] folder under [code]assets/Scripts/[/code], next to the
+## [code]tests/[/code] folder under [code]assets/Scripts/[/code] or [code]addons/[/code], next to the
 ## code it tests. It extends this class. Every method whose name starts with
 ## [code]test_[/code] is one test, and each test runs on a fresh copy of the
 ## script. Run them with [code]bash .github/ci/run_tests.sh[/code].
