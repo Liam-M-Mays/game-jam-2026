@@ -41,10 +41,12 @@ var _rotation := 0.0
 var _stretch := 1.0
 var _bounce := 0.0
 var _target : Vector2
-## The way to `_target`: the points to walk to in turn, the last one `_target`, and for each, 1 when the
-## way to it is along a road. Empty when it walks straight to `_target` off the roads, which is most trips.
+## The way to `_target`: the points to walk to in turn, the last one `_target`, and for each, the road
+## byte of the way to it, 0 off the roads. Empty when it walks straight to `_target` off the roads, which is most trips.
 var _path := PackedVector2Array()
 var _path_road := PackedByteArray()
+## How many times faster it walks on a leg, by the leg's road byte: the walk grid's leg_speeds when the way was found.
+var _leg_speeds := PackedFloat32Array()
 var _path_i := 0
 ## The fine cell of the goal the path was asked for, so asking again for a goal in the same cell keeps the path.
 var _goal_cell := WalkGrid.NOWHERE
@@ -155,9 +157,11 @@ func _walk_to(to : Vector2) -> void:
 	_target = to
 	_clear_path()
 	var clear := walk.is_free(position) and walk.clear_line(position, to)
-	if clear and walk.on_road(position, to):
+	var road := walk.road_on_line(position, to) if clear else 0
+	if road != 0:
 		_path.append(to)
-		_path_road.append(1)
+		_path_road.append(road)
+		_leg_speeds = walk.leg_speeds
 	_hold = not clear
 	if not clear or walk.may_take_road(position, to):
 		if not _waiting:
@@ -184,6 +188,7 @@ func find_path() -> bool:
 	var route := grid.walk.find_route(position, _target)
 	_path = route["points"]
 	_path_road = route["road"]
+	_leg_speeds = grid.walk.leg_speeds
 	_path_i = 0
 	if not _path.is_empty():
 		_target = _path[_path.size() - 1]
@@ -383,8 +388,9 @@ func tick(delta : float) -> bool:
 		var distance := delta * (_look.wander_speed if _wandering else _look.speed)
 		if _path_i < _path.size():
 			var next := _path[_path_i]
-			if _path_road[_path_i] == 1:
-				distance *= _look.road_speed
+			var road := _path_road[_path_i]
+			if road != 0:
+				distance *= _leg_speeds[road]
 			position = position.move_toward(next, distance)
 			if position.distance_to(next) <= 1.0:
 				_path_i += 1

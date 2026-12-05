@@ -63,6 +63,7 @@ min_to_start = Dictionary[String, int]({
 })
 required_town_hall_level = 4
 description = "Raises your food limit. Has to go next to a barn."
+walk_cells = Array[Vector2i]([Vector2i(0, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=295796121]
@@ -70,11 +71,3 @@ area = NodePath("Area2D")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1716102182]
 position = Vector2(0, -3.4999998)
 shape = SubResource("RectangleShape2D_1")
-
-[node name="Base" type="ReferenceRect" parent="." unique_id=1690714787]
-offset_left = -3.0
-offset_top = -2.5
-offset_right = 3.0
-offset_bottom = 1.0
-mouse_filter = 2
-border_width = 0.1
