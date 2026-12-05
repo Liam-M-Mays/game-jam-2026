@@ -321,9 +321,14 @@ func _road_on(cell : Cell) -> void:
 	_stroke_changed = _stroke_changed or changed
 	_stroke_cell = cell
 
+## The light on `cell` while laying roads. Taking off takes only this kind of road, so while taking off,
+## a cell with another kind is lit as blocked.
 func _road_light(cell : Cell) -> Color:
-	if _stroke == Stroke.ERASE or (_stroke == Stroke.NONE and grid.road_kind_at(cell) == _road_kind):
+	var kind := grid.road_kind_at(cell)
+	if _stroke != Stroke.PAINT and kind == _road_kind:
 		return ROAD_ERASE_COLOR
+	if _stroke == Stroke.ERASE:
+		return ROAD_ERASE_COLOR if kind < 0 else BLOCKED_COLOR
 	return FITS_COLOR if grid.has_road(cell) or grid.can_have_road(cell) else BLOCKED_COLOR
 
 ## How to lay roads with the player's Hold or Toggle setting. The build menu's road tooltips say the same.
