@@ -151,6 +151,7 @@ flowchart TD
     cells["2,091 cells: plain data, no node"]
     roadLayer["RoadLayer: draws the roads in one node, under the lit cells, each in its kind's art (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
+    pathTools["PathTools: dev tools for routes, debug builds only (path_tools.tscn)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
     objects["Buildings, and the trees, rocks and bushes that are hovered, hit, chosen or growing"]
     meeples["Meeples: plain data, one canvas item each, no node"]
@@ -175,6 +176,7 @@ flowchart TD
     grid --> cells
     grid --> roadLayer
     grid --> cellLayer
+    grid --> pathTools
     grid --> rows
     grid --> objects
     grid --> meeples
@@ -285,6 +287,8 @@ From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`,
 A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a walk area, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `prefer` times as long as walking straight. Roads are a small `AStar2D` of their own. Each kind of road is a `Road` scene, like `dirt_path.tscn`, with its own `speed` (how many times faster a meeple walks on it) and `prefer`. A road cell costs the fastest kind's speed over its own speed in the road graph, so the search finds the quickest way along the roads; the trip then counts each piece of road at its own speed and uses the largest `prefer` of the kinds on its way. Each leg of a route carries a road byte, 0 off the roads, else 1 + the kind of road it walks slowest on, and a meeple walks a leg `WalkGrid.leg_speeds[byte]` times faster. A route's road legs end where the kind of road changes, so a slow cell slows only its own piece. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
 
 When `Grid.place` puts down a walk area, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the walk area, so placing a building among thousands of meeples stays cheap.
+
+To see all this in the game, run a debug build and press the ` key (left of 1). `PathTools`, a scene under Grid in `grid.tscn`, opens a panel with four views: the walk map (`walk_map.gdshader` tints the fine cells, red on a walk area, brown on a road of any kind, dark off the world), every meeple's way ahead (`Meeple.add_way_lines`), one clicked meeple's way and state (`Meeple.way_state`), and stats from `Grid.paths_found` and `Grid.path_usec`. M adds 500 meeples at the Town Hall. An exported game frees `PathTools` at once.
 
 ## Building construction lifecycle
 
@@ -400,6 +404,8 @@ classDiagram
         +walk: WalkGrid
         +path_budget_ms: float = 1.0
         +queue_path(meeple)
+        +meeples() / path_queue_size() / path_queue_place(meeple)
+        +paths_found / path_usec: int, for the dev tools
     }
     class WalkGrid {
         +leg_speeds: PackedFloat32Array
@@ -412,6 +418,12 @@ classDiagram
         +reach_point(goal, stop_cells, from)
         +may_take_road(from, to) / clear_line(from, to)
         +is_free(at) / free_point(at)
+        +changes: int / map_layers(), for the dev tools
+    }
+    class PathTools {
+        <<scene>>
+        +debug builds only
+        +walk map, routes, picked meeple, stats
     }
     class AreaIndex {
         +add(item, at) / remove(item, at) / move(item, from, to)
@@ -677,6 +689,7 @@ classDiagram
     Grid ..> Road : one copy per kind, out of the tree
     Grid ..> WalkGrid : walk, where meeples can go and their routes
     WalkGrid ..> GridObject : walks around its walk_cells
+    Grid *-- PathTools : dev tools, reads walk and meeples
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -743,6 +756,8 @@ classDiagram
         +did_work()
         +set_highlighted(on)
         +die()
+        +is_dead() / centre() / target()
+        +add_way_lines(...) / way_state(), for the dev tools
     }
     class MeepleLook {
         <<scene>>
