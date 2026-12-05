@@ -158,12 +158,13 @@ func _fill_picker() -> void:
 			_picker.select(_picker.item_count - 1)
 
 
-## Everything that changes which boxes the page has. A change to anything else only updates values.
+## Everything that changes which boxes the page has, or what its pictures show. A change to anything else
+## only updates values.
 func _layout_of(facts) -> String:
 	if facts == null:
 		return "none"
 	return str([facts.path, facts.stages, _kinds(), facts.texture, facts.icon, facts.hframes, facts.vframes,
-		facts.region_enabled, facts.reverse_frames, facts.stage_shared, facts.is_storage, facts.holds,
+		facts.region_enabled, facts.region_rect, facts.tint, facts.reverse_frames, facts.stage_shared, facts.is_storage, facts.holds,
 		facts.min_to_start.keys(), facts.meeples_required.size(), facts.unused, _special_layout(facts),
 		facts.footprint, facts.depth, facts.offset, facts.centered])
 
