@@ -24,8 +24,6 @@ const CELL_OUTLINE : Array[Vector2] = [
 ## How long finding meeples' routes may take each frame, in milliseconds. Meeples whose turn has not come
 ## walk straight meanwhile when the line is clear, else stand and wait, usually a frame or two.
 @export var path_budget_ms := 1.0
-## A long trip goes by road when going by road takes at most this many times as long as walking straight.
-@export var road_prefer := 1.1
 
 @export_group("Round world")
 ## About how many cells a round world on the ground has. A dev setting. 0 keeps the cells on the
@@ -81,9 +79,12 @@ var _coords_of := {}
 var _keep_clear : Array[Cell] = []
 var _building_cells : Array[Vector2i] = []
 var _cell_layer : CellLayer
-## The cells with a road, by coords. Meeples on a long trip go by road when it is about as quick, and walk
-## faster on it (see WalkGrid). Nothing builds differently on a road, and trees, rocks and bushes do not grow there.
-var _roads : Dictionary[Vector2i, bool] = {}
+## The kind of road on each cell that has one, by coords. Meeples on a long trip go by road when it is
+## about as quick, and walk faster on it (see WalkGrid). A building placed on a road takes it away, and
+## trees, rocks and bushes do not grow there.
+var _roads : Dictionary[Vector2i, int] = {}
+## A copy of each kind of road's scene, out of the tree, by kind number. See road_kind.
+var _road_kinds : Array[Road] = []
 ## Null on test grids that skip _ready.
 var _road_layer : RoadLayer
 var _meeple_look : MeepleLook
@@ -124,7 +125,7 @@ func _ready() -> void:
 	_cell_layer = CellLayer.new(template)
 	template.free()
 	# Added before the cell layer, so placement lights draw over roads.
-	_road_layer = RoadLayer.new(self, _roads, _cell_scale)
+	_road_layer = RoadLayer.new(self, _roads, _road_kinds, _cell_scale)
 	add_child(_road_layer)
 	add_child(_cell_layer)
 	if world_cells > 0:
@@ -156,6 +157,9 @@ func _exit_tree() -> void:
 	_path_queue.clear()
 	JobSystem.workers.clear()
 	_meeple_look.free()
+	for road in _road_kinds:
+		road.free()
+	_road_kinds.clear()
 	# Trees, rocks and bushes are RefCounted data in two reference loops: kind -> area -> item -> kind,
 	# and item -> cell -> occupant -> item. Break both, or every item and its cells leak when the level closes.
 	for s in _spawnables:
@@ -411,21 +415,46 @@ func _sort_into_row(obj : GridObject) -> void:
 			move_child(obj, node.get_index())
 			return
 
-## True when `cell` has a road.
+## The kind number of the road scene `scene`, for add_road, or -1 when its root is not a Road. The first
+## time a kind is asked for, a copy of its scene is kept, for its look and numbers.
+func road_kind(scene : PackedScene) -> int:
+	for kind in range(_road_kinds.size()):
+		if _road_kinds[kind].scene_file_path == scene.resource_path:
+			return kind
+	var node := scene.instantiate()
+	var road := node as Road
+	if road == null:
+		node.free()
+		return -1
+	_road_kinds.append(road)
+	if walk != null:
+		walk.add_road_kind(road.speed, road.prefer)
+	return _road_kinds.size() - 1
+
+## The copy of the scene of road kind `kind`, out of the tree.
+func road_template(kind : int) -> Road:
+	return _road_kinds[kind]
+
+## True when `cell` has a road of any kind.
 func has_road(cell : Cell) -> bool:
 	return _roads.has(_coords_of.get(cell, Vector2i(-1, -1)))
+
+## The kind of road on `cell`, or -1 when it has none.
+func road_kind_at(cell : Cell) -> int:
+	return _roads.get(_coords_of.get(cell, Vector2i(-1, -1)), -1)
 
 ## True when a road may go on `cell`: nothing stands on it. Land kept for a barn's farms is fine; a building placed later takes the road away.
 func can_have_road(cell : Cell) -> bool:
 	return cell.occupant == null and _coords_of.has(cell)
 
-## Lays a road on `cell`. Returns false when it has one already or cannot have one.
-func add_road(cell : Cell) -> bool:
-	if has_road(cell) or not can_have_road(cell):
+## Lays a road of kind `kind` on `cell`, in place of a road of another kind. Returns false when it has
+## that road already or cannot have one.
+func add_road(cell : Cell, kind : int) -> bool:
+	if not can_have_road(cell) or road_kind_at(cell) == kind:
 		return false
-	_roads[_coords_of[cell]] = true
+	_roads[_coords_of[cell]] = kind
 	if walk != null:
-		walk.set_road(_coords_of[cell], true)
+		walk.set_road(_coords_of[cell], kind)
 	_redraw_roads()
 	return true
 
@@ -435,21 +464,25 @@ func remove_road(cell : Cell) -> bool:
 	if not _roads.erase(coords):
 		return false
 	if walk != null:
-		walk.set_road(coords, false)
+		walk.set_road(coords, -1)
 	_redraw_roads()
 	return true
 
-## The coords of every road, for saving.
-func road_coords() -> Array[Vector2i]:
-	var coords : Array[Vector2i] = []
-	coords.assign(_roads.keys())
-	return coords
+## The coords of every road, by the path of its kind's scene, for saving.
+func saved_roads() -> Dictionary:
+	var saved := {}
+	for coords in _roads:
+		var path := _road_kinds[_roads[coords]].scene_file_path
+		if not saved.has(path):
+			saved[path] = []
+		saved[path].append(coords)
+	return saved
 
-## Puts back a saved road, if its cell exists and nothing stands on it.
-func restore_road(coords : Vector2i) -> void:
+## Puts back a saved road of kind `kind`, if its cell exists and nothing stands on it.
+func restore_road(coords : Vector2i, kind : int) -> void:
 	var cell := _cell_or_null(coords)
 	if cell != null:
-		add_road(cell)
+		add_road(cell, kind)
 
 func _redraw_roads() -> void:
 	if _road_layer != null:
@@ -474,8 +507,8 @@ func lift(obj : GridObject) -> void:
 ## Makes the walk grid from the cells. Called once the cells are made, before anything is placed on them.
 func _build_walk() -> void:
 	walk = WalkGrid.new()
-	walk.road_speed = _meeple_look.road_speed if _meeple_look != null else walk.road_speed
-	walk.road_prefer = road_prefer
+	for road in _road_kinds:
+		walk.add_road_kind(road.speed, road.prefer)
 	var all : Array[Vector2i] = []
 	all.assign(_coords_of.values())
 	walk.build(all, grid_size, _cell_scale)

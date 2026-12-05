@@ -13,6 +13,7 @@ const BUILDINGS: Array[PackedScene] = [
 	preload("res://assets/Scenes/Buildings/silo.tscn"),
 	preload("res://assets/Scenes/Buildings/windmill.tscn"),
 	preload("res://assets/Scenes/Buildings/statue.tscn"),
+	preload("res://assets/Scenes/Buildings/dirt_path.tscn"),
 ]
 const HOTKEYS: Array[String] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus"]
 const BUTTON_SIZE := Vector2(440, 80)
@@ -39,7 +40,6 @@ var build_system: BuildSystem
 var _templates := {}
 var _ordered_buildings: Array[PackedScene] = []
 var _upgrade_button: Button
-var _road_button: Button
 var _upgrade_icon_level := 0
 var _tooltip: PanelContainer
 var _tooltip_label: RichTextLabel
@@ -66,8 +66,6 @@ func _ready() -> void:
 		button.icon = _templates[scene].icon()
 		button.pressed.connect(_on_building_pressed.bind(scene))
 		building_list.add_child(button)
-	_road_button = _make_road_button()
-	building_list.add_child(_road_button)
 	_make_tooltip()
 	Inventory.changed.connect(_refresh)
 	JobSystem.changed.connect(_refresh)
@@ -130,7 +128,10 @@ func _sorted_buildings() -> Array[PackedScene]:
 	return sorted
 
 
+## Roads come last, then buildings by the Town Hall level that unlocks them, then in BUILDINGS order.
 func _comes_before(a: PackedScene, b: PackedScene) -> bool:
+	if _templates[a].places_by_drag() != _templates[b].places_by_drag():
+		return _templates[b].places_by_drag()
 	var level_a: int = _templates[a].required_town_hall_level
 	var level_b: int = _templates[b].required_town_hall_level
 	if level_a != level_b:
@@ -156,28 +157,6 @@ func _make_button() -> Button:
 	return button
 
 
-## The Road entry. It is not a building: roads are free, always unlocked, and laid by dragging.
-func _make_road_button() -> Button:
-	var button := _make_button()
-	button.text = "Road   Free"
-	var icon := AtlasTexture.new()
-	icon.atlas = RoadLayer.TEXTURE
-	icon.region = Rect2(0, 1, 17, 3)
-	button.icon = icon
-	for color_name in LOCKED_ICON_COLORS:
-		button.add_theme_color_override(color_name, RoadLayer.COLOR)
-	button.pressed.connect(_on_road_pressed)
-	return button
-
-
-func _on_road_pressed() -> void:
-	if not build_system:
-		push_warning("BuildMenu has no BuildSystem assigned")
-		return
-	close()
-	build_system.start_roads()
-
-
 func _make_tooltip() -> void:
 	_tooltip = PanelContainer.new()
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -199,14 +178,16 @@ func _make_tooltip() -> void:
 func _tooltip_text(button: Button) -> String:
 	if button == _upgrade_button:
 		return _upgrade_tooltip_text()
-	if button == _road_button:
-		return "\n".join([_tooltip_title("Road"), "A dirt path, just for looks.", BuildSystem.road_how(), "Total cost: Free"])
 	var scene: PackedScene = button.get_meta("scene")
 	var building: Building = _templates[scene]
 	var building_name := display_name(scene)
 	var lines := [_tooltip_title(building_name), building.description, "Total cost: %s" % _cost_text(building.costs)]
 	if building is Storage:
 		lines.append("Adds room for %d %s" % [building.capacity(), building.kind])
+	if building is Road:
+		lines.append("Meeples walk %s times as fast on it" % String.num(building.speed, 2))
+	if building.places_by_drag():
+		lines.append(BuildSystem.road_how())
 	var hotkey := _hotkey_label(scene)
 	if not hotkey.is_empty():
 		lines.append("Hotkey: %s" % hotkey)
@@ -300,7 +281,10 @@ func _on_building_pressed(scene: PackedScene) -> void:
 	build_system.start_build(scene)
 
 
+## The name on a building's button, after how many are built. Roads are not counted.
 func _button_name(scene: PackedScene, counts: Dictionary) -> String:
+	if _templates[scene].places_by_drag():
+		return display_name(scene)
 	return "[%d] %s" % [counts.get(scene.resource_path, 0), display_name(scene)]
 
 
