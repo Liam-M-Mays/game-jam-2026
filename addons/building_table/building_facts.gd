@@ -62,10 +62,16 @@ var warning_topics : Array[String] = []
 static func read(scene_path : String, root : Node, menu : bool, town_hall_levels : int) -> RefCounted:
 	var facts = load(FACTS_SCRIPT).new()
 	facts.path = scene_path
-	facts.file_name = scene_path.get_file().get_basename().trim_suffix("_build").capitalize()
+	facts.file_name = name_from_file(scene_path)
 	facts.in_menu = menu
 	facts._read(root, town_hall_levels)
 	return facts
+
+
+## The name a building gets from its scene file when it has no building_name, like "Stone Hut" for
+## stone_hut.tscn. The same as Building.name_from_path in the game.
+static func name_from_file(scene_path : String) -> String:
+	return scene_path.get_file().get_basename().trim_suffix("_build").capitalize()
 
 
 ## Reads every building scene, in build menu order, then the rest by name.

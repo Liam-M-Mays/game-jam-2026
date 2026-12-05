@@ -1,10 +1,12 @@
 @tool
 extends VBoxContainer
-## The Building details tab in the editor's bottom panel: one building, with its pictures.
+## The Building details tab, in Game data in the editor's bottom panel: one building, with its pictures.
 ##
 ## It edits the name and text, the game rules, the sprite sheet, and the cost of each stage under that
-## stage's picture. Every edit is saved to the scene straight away, and the line at the top says what was
-## saved. Warnings show in the part of the page they are about.
+## stage's picture. The stages are on the left, in rows that wrap, and the name, rules and sprite sheet on
+## the right. Each side scrolls by itself. Every edit is saved to the scene straight away, the
+## line at the top says what was saved, and Undo puts the last one back. Warnings show in the part of the
+## page they are about.
 
 ## A change was saved to a building scene or to the build menu.
 signal saved
@@ -15,7 +17,7 @@ const Edits := preload("res://addons/building_table/building_edits.gd")
 const Saver := preload("res://addons/building_table/building_saver.gd")
 const SheetView := preload("res://addons/building_table/sheet_view.gd")
 ## How tall a stage picture is drawn, before the editor's scale.
-const PICTURE_HEIGHT := 110.0
+const PICTURE_HEIGHT := 72.0
 ## How tall the whole sheet is drawn, at most, before the editor's scale.
 const SHEET_HEIGHT := 150.0
 ## The width of the name, rules and sheet parts, before the editor's scale.
@@ -37,8 +39,11 @@ var _refresh_queued := false
 var _scale := 1.0
 var _picker : OptionButton
 var _status : Label
-var _scroll : ScrollContainer
-var _body : VBoxContainer
+var _undo : Button
+var _confirm : ConfirmationDialog
+## What the confirm dialog runs when it is answered with yes.
+var _confirmed_action := Callable()
+var _body : HBoxContainer
 ## Each control that shows a value, with a Callable that reads that value from the facts.
 var _bound : Array = []
 ## Each warning box, with the topic it shows.
@@ -68,18 +73,21 @@ func _ready() -> void:
 	open_button.tooltip_text = "Open this building's scene in the editor, to move its collision box or add nodes."
 	open_button.pressed.connect(_open_scene)
 	bar.add_child(open_button)
+	_undo = Saver.undo_button(_on_undone)
+	bar.add_child(_undo)
 	_status = Label.new()
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_status.tooltip_text = "What was saved last."
 	bar.add_child(_status)
-	_scroll = ScrollContainer.new()
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(_scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body = HBoxContainer.new()
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", int(8 * _scale))
-	_scroll.add_child(_body)
+	add_child(_body)
+	_confirm = ConfirmationDialog.new()
+	_confirm.title = "Are you sure?"
+	_confirm.confirmed.connect(func() -> void: _confirmed_action.call())
+	add_child(_confirm)
 	visibility_changed.connect(_on_visibility_changed)
 	refresh()
 
@@ -101,8 +109,6 @@ func show_building(path : String) -> void:
 	_path = path
 	_added_kinds.clear()
 	_layout = ""
-	_scroll.scroll_vertical = 0
-	_scroll.scroll_horizontal = 0
 	queue_refresh()
 
 
@@ -134,6 +140,7 @@ func refresh() -> void:
 		_layout = layout
 		_rebuild()
 	_update_values()
+	Saver.update_undo_button(_undo)
 
 
 func _fill_picker() -> void:
@@ -180,14 +187,11 @@ func _rebuild() -> void:
 		empty.text = "No building scenes in %s." % Files.FOLDER
 		_body.add_child(empty)
 		return
-	_body.add_child(_stages_part())
-	var parts := HFlowContainer.new()
-	parts.add_theme_constant_override("h_separation", int(8 * _scale))
-	parts.add_theme_constant_override("v_separation", int(8 * _scale))
-	_body.add_child(parts)
-	parts.add_child(_sheet_part())
-	parts.add_child(_about_part())
-	parts.add_child(_rules_part())
+	_column(true).add_child(_stages_part())
+	var side := _column(false)
+	side.add_child(_about_part())
+	side.add_child(_rules_part())
+	side.add_child(_sheet_part())
 	_restore_focus.call_deferred(focused)
 
 
@@ -209,10 +213,28 @@ func _update_values() -> void:
 	for entry in _warning_boxes:
 		_fill_warnings(entry[0], entry[1])
 	if _total_label != null:
-		_total_label.text = "All stages together cost %s." % _cost_text(_facts.totals)
+		var cost := _cost_text(_facts.totals)
+		_total_label.text = "1 stage. It costs %s." % cost if _facts.stages == 1 else "%d stages. Together they cost %s." % [_facts.stages, cost]
 
 
 # --- The parts of the page ---
+
+
+## A column of the page that scrolls up and down by itself. The left one, [param wide], takes the room the
+## right one does not need. Returns the box to add parts to.
+func _column(wide : bool) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if wide:
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		scroll.custom_minimum_size.x = (SECTION_WIDTH + 16) * _scale
+	_body.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", int(8 * _scale))
+	scroll.add_child(column)
+	return column
 
 
 func _about_part() -> Control:
@@ -225,7 +247,7 @@ func _about_part() -> Control:
 	name_edit.focus_exited.connect(func() -> void:
 		var wanted := name_edit.text.strip_edges()
 		if wanted != _facts.custom_name:
-			_save("name = \"%s\"" % (wanted if wanted != "" else _facts.file_name), func(root : Node) -> void: root.set("building_name", wanted)))
+			_save("Name = %s" % (wanted if wanted != "" else _facts.file_name), func(root : Node) -> void: root.set("building_name", wanted)))
 	_bind(name_edit, "name_edit", func() -> String: return _facts.custom_name)
 	_row(box, "Name", name_edit)
 	var text_edit := TextEdit.new()
@@ -236,7 +258,7 @@ func _about_part() -> Control:
 	text_edit.tooltip_text = "The text in the build menu's tooltip. It is saved when you click somewhere else."
 	text_edit.focus_exited.connect(func() -> void:
 		if text_edit.text != _facts.description:
-			_save("description", func(root : Node) -> void: root.set("description", text_edit.text)))
+			_save("Description", func(root : Node) -> void: root.set("description", text_edit.text)))
 	_bind(text_edit, "description", func() -> String: return _facts.description)
 	_row(box, "Description", text_edit)
 	var icon_row := HBoxContainer.new()
@@ -268,11 +290,12 @@ func _rules_part() -> Control:
 	var blueprint := CheckBox.new()
 	blueprint.text = "Ghost of next stage"
 	blueprint.tooltip_text = "While it is built, show the next stage as a see-through ghost behind it."
-	blueprint.toggled.connect(func(on : bool) -> void: _save_property("show_blueprint", on))
+	blueprint.toggled.connect(func(on : bool) -> void: _save_check(blueprint.text, "show_blueprint", on))
 	_bind(blueprint, "show_blueprint", func() -> bool: return _facts.show_blueprint)
 	grid.add_child(blueprint)
-	_number(grid, "Unlocks at Town Hall level", "required_town_hall_level", 1, 10, func() -> int: return _facts.unlock,
-		"The Town Hall level the village needs before this can be built.")
+	if not _facts.is_town_hall:
+		_number(grid, "Unlocks at Town Hall level", "required_town_hall_level", 1, 10, func() -> int: return _facts.unlock,
+			"The Town Hall level the village needs before this can be built.")
 	_number(grid, "Workers", "worker_slots", 0, 20, func() -> int: return _facts.workers,
 		"How many meeples work here once it is finished.")
 	_number(grid, "Width, in cells", "footprint", 1, 4, func() -> int: return _facts.footprint,
@@ -285,7 +308,7 @@ func _rules_part() -> Control:
 		var spin := _spin(0, MAX_COST, func() -> int: return _facts.min_to_start.get(kind, 0), "start_" + kind)
 		spin.tooltip_text = "How much %s the village needs in stock before it can be placed." % kind
 		spin.value_changed.connect(func(value : float) -> void:
-			_save("%s to start = %d" % [kind, int(value)], func(root : Node) -> void: _set_min_to_start(root, kind, int(value))))
+			_save("%s to start = %d" % [kind.capitalize(), int(value)], func(root : Node) -> void: _set_min_to_start(root, kind, int(value))))
 		_grid_row(grid, "%s to start" % kind.capitalize(), spin)
 	if _facts.is_storage:
 		var fill : int = _facts.hframes - _facts.stages
@@ -296,14 +319,13 @@ func _rules_part() -> Control:
 			var spin := _spin(0, 999, func() -> int: return _meeples_for(level), "level_%d" % level)
 			spin.tooltip_text = "How many meeples the village needs to upgrade the Town Hall to level %d." % level
 			spin.value_changed.connect(func(value : float) -> void:
-				_save("meeples for level %d = %d" % [level, int(value)], func(root : Node) -> void: _set_meeples(root, level, int(value))))
+				_save("Meeples for level %d = %d" % [level, int(value)], func(root : Node) -> void: _set_meeples(root, level, int(value))))
 			_grid_row(grid, "Meeples for level %d" % level, spin)
 	return box.get_meta("part")
 
 
 func _sheet_part() -> Control:
 	var box := _part("Sprite sheet", Facts.ABOUT_SHEET)
-	box.get_meta("part").custom_minimum_size.x = SECTION_WIDTH * 1.4 * _scale
 	var picker := _texture_picker(_facts.texture, "texture", "sprite sheet")
 	picker.tooltip_text = "The picture with every stage side by side. Drag a PNG here from the FileSystem, or click to pick one."
 	_row(box, "Sheet", picker)
@@ -335,13 +357,13 @@ func _sheet_part() -> Control:
 	var reverse := CheckBox.new()
 	reverse.text = "Stages run right to left"
 	reverse.tooltip_text = "Stage 1 is the right-most stage picture, and the finished building the left-most."
-	reverse.toggled.connect(func(on : bool) -> void: _save_property("reverse_frames", on))
+	reverse.toggled.connect(func(on : bool) -> void: _save_check(reverse.text, "reverse_frames", on))
 	_bind(reverse, "reverse_frames", func() -> bool: return _facts.reverse_frames)
 	grid.add_child(reverse)
 	var region := CheckBox.new()
 	region.text = "Use part of the sheet"
 	region.tooltip_text = "Cut the pictures from one box of the sheet (the yellow box), not from all of it."
-	region.toggled.connect(func(on : bool) -> void: _save_property("region_enabled", on))
+	region.toggled.connect(func(on : bool) -> void: _save_check(region.text, "region_enabled", on))
 	_bind(region, "region_enabled", func() -> bool: return _facts.region_enabled)
 	grid.add_child(region)
 	if _facts.region_enabled:
@@ -352,7 +374,7 @@ func _sheet_part() -> Control:
 			spin.tooltip_text = "The box's %s, in pixels of the sheet." % names[index]
 			spin.custom_minimum_size.x = 64 * _scale
 			spin.value_changed.connect(func(value : float) -> void:
-				_save("region %s = %d" % [names[index], int(value)], _set_region.bind(index, value)))
+				_save("Box %s = %d" % [names[index], int(value)], _set_region.bind(index, value)))
 			var label := Label.new()
 			label.text = names[index].left(1).to_upper()
 			label.tooltip_text = spin.tooltip_text
@@ -365,14 +387,8 @@ func _sheet_part() -> Control:
 
 func _stages_part() -> Control:
 	var box := _part("Stages and their cost", Facts.ABOUT_STAGES)
-	var line := HBoxContainer.new()
-	box.add_child(line)
-	var count := Label.new()
-	count.text = "1 stage." if _facts.stages == 1 else "%d stages." % _facts.stages
-	line.add_child(count)
 	_total_label = Label.new()
-	_total_label.modulate = DIM
-	line.add_child(_total_label)
+	box.add_child(_total_label)
 	var bar := HFlowContainer.new()
 	box.add_child(bar)
 	var add := Button.new()
@@ -383,21 +399,27 @@ func _stages_part() -> Control:
 	add.tooltip_text = "Add a stage at the end, costing what the last stage costs. It uses the next picture in the sheet." if spare > 0 else "The sheet has no spare picture. Raise \"Pictures across\" first, or pick a wider sheet."
 	if _facts.is_storage or _facts.is_town_hall:
 		add.tooltip_text += " It takes the first %s picture." % ("fill" if _facts.is_storage else "Town Hall level")
-	add.pressed.connect(func() -> void: _save("added stage %d" % (_facts.stages + 1), func(root : Node) -> void: Edits.add_stage(root)))
+	add.pressed.connect(func() -> void: _save("Added stage %d" % (_facts.stages + 1), func(root : Node) -> void: Edits.add_stage(root)))
 	bar.add_child(add)
 	var remove := Button.new()
 	remove.text = "Remove last stage"
 	remove.icon = _icon(&"Remove")
 	remove.disabled = _facts.stages <= 1
-	remove.tooltip_text = "Take the last stage and its cost away. The building is finished one picture sooner."
-	remove.pressed.connect(func() -> void: _save("removed stage %d" % _facts.stages, func(root : Node) -> void: Edits.remove_last_stage(root)))
+	remove.tooltip_text = "Take the last stage and its cost away. The building is finished one picture sooner. It asks first."
+	remove.pressed.connect(func() -> void:
+		var last : int = _facts.stages
+		_ask("Remove stage %d and its cost (%s)?" % [last, _cost_text(_facts.stage_costs[last - 1])], "Remove it",
+			func() -> void: _save("Removed stage %d" % last, func(root : Node) -> void: Edits.remove_last_stage(root))))
 	bar.add_child(remove)
 	var same := Button.new()
 	same.text = "Stage 1 cost for all"
 	same.icon = _icon(&"Duplicate")
 	same.disabled = _facts.stages <= 1
-	same.tooltip_text = "Give every stage the cost of stage 1. They share it afterwards, until you change one."
-	same.pressed.connect(func() -> void: _save("every stage costs %s" % _cost_text(_facts.stage_costs[0]), func(root : Node) -> void: Edits.same_cost_everywhere(root)))
+	same.tooltip_text = "Give every stage the cost of stage 1. They share it afterwards, so changing one changes them all. It asks first."
+	same.pressed.connect(func() -> void:
+		var cost := _cost_text(_facts.stage_costs[0])
+		_ask("Make all %d stages cost what stage 1 costs (%s)? Their own costs are replaced." % [_facts.stages, cost], "Change all",
+			func() -> void: _save("Every stage costs %s" % cost, func(root : Node) -> void: Edits.same_cost_everywhere(root))))
 	bar.add_child(same)
 	var add_kind := OptionButton.new()
 	add_kind.tooltip_text = "Show another kind of cost on every stage, so you can set it."
@@ -412,20 +434,14 @@ func _stages_part() -> Control:
 			_layout = ""
 			queue_refresh())
 	bar.add_child(add_kind)
-	var scroll := ScrollContainer.new()
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation", int(6 * _scale))
-	scroll.add_child(strip)
+	var cards := HFlowContainer.new()
+	cards.add_theme_constant_override("h_separation", int(6 * _scale))
+	cards.add_theme_constant_override("v_separation", int(6 * _scale))
+	box.add_child(cards)
 	_crop = _stage_crop()
 	var kinds := _kinds()
-	var biggest := 0.0
 	for stage in _facts.stages:
-		var card := _stage_card(stage, kinds)
-		strip.add_child(card)
-		biggest = maxf(biggest, card.get_combined_minimum_size().y)
-	scroll.custom_minimum_size.y = biggest + 14 * _scale
+		cards.add_child(_stage_card(stage, kinds))
 	return box.get_meta("part")
 
 
@@ -449,10 +465,17 @@ func _stage_card(stage : int, kinds : Array[String]) -> Control:
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(label)
 		var spin := _spin(0, MAX_COST, func() -> int: return _facts.stage_costs[stage].get(kind, 0), "stage_%d_%s" % [stage, kind])
+		var sharing : int = _facts.stage_shared[stage]
 		spin.tooltip_text = "How much %s stage %d needs." % [kind, stage + 1]
+		if sharing > 1:
+			spin.tooltip_text += " %d stages share this cost, so it changes for all of them." % sharing
 		label.tooltip_text = spin.tooltip_text
 		spin.value_changed.connect(func(value : float) -> void:
-			_save("stage %d %s = %d" % [stage + 1, kind, int(value)], func(root : Node) -> void: Edits.set_stage_cost(root, stage, kind, int(value))))
+			var what := "Stage %d %s = %d" % [stage + 1, kind.capitalize(), int(value)]
+			if sharing > 1:
+				what += ", and for the %d stages that share its cost" % (sharing - 1)
+			_save(what, func(root : Node) -> void: Edits.set_stage_cost(root, stage, kind, int(value))))
+		spin.custom_minimum_size.x = 60 * _scale
 		row.add_child(spin)
 		card.add_child(row)
 	if kinds.is_empty():
@@ -462,12 +485,13 @@ func _stage_card(stage : int, kinds : Array[String]) -> Control:
 		free.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(free)
 	if _facts.stage_shared[stage] > 1:
-		var shared := Label.new()
-		shared.text = "Shares its cost (x%d)" % _facts.stage_shared[stage]
-		shared.modulate = SHARED_COLOR
-		shared.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shared.mouse_filter = Control.MOUSE_FILTER_PASS
-		shared.tooltip_text = "%d stages use the same cost. Changing this stage gives it its own cost; the others keep theirs." % _facts.stage_shared[stage]
+		var shared := Button.new()
+		shared.text = "Shared by %d" % _facts.stage_shared[stage]
+		shared.icon = _icon(&"Unlinked")
+		shared.flat = true
+		shared.add_theme_color_override("font_color", SHARED_COLOR)
+		shared.tooltip_text = "%d stages use the same cost, so changing it here changes it for all of them. Click to give stage %d its own cost, to change it alone." % [_facts.stage_shared[stage], stage + 1]
+		shared.pressed.connect(func() -> void: _save("Stage %d has its own cost" % (stage + 1), func(root : Node) -> void: Edits.own_cost(root, stage)))
 		card.add_child(shared)
 	return panel
 
@@ -542,7 +566,8 @@ func _grid_row(grid : GridContainer, text : String, control : Control) -> void:
 func _number(grid : GridContainer, text : String, property : String, low : int, high : int, value_of : Callable, tip : String) -> void:
 	var spin := _spin(low, high, value_of, property)
 	spin.tooltip_text = tip
-	spin.value_changed.connect(func(value : float) -> void: _save_property(property, int(value)))
+	spin.value_changed.connect(func(value : float) -> void:
+		_save("%s = %d" % [text, int(value)], func(root : Node) -> void: root.set(property, int(value))))
 	_grid_row(grid, text, spin)
 
 
@@ -571,7 +596,7 @@ func _texture_picker(current : Texture2D, property : String, what : String) -> E
 	picker.custom_minimum_size.x = 160 * _scale
 	picker.resource_changed.connect(func(resource : Resource) -> void:
 		var path_text := resource.resource_path.get_file() if resource != null and resource.resource_path != "" else "none"
-		_save("%s = %s" % [what, path_text], func(root : Node) -> void: root.set(property, resource)))
+		_save("%s = %s" % [what.capitalize(), path_text], func(root : Node) -> void: root.set(property, resource)))
 	return picker
 
 
@@ -584,7 +609,7 @@ func _picture(texture : Texture2D, height : float) -> TextureRect:
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var size := texture.get_size() if texture != null else Vector2(16, 16)
 	var zoom := maxf(1.0, floorf(height * _scale / maxf(size.y, 1.0)))
-	rect.custom_minimum_size = Vector2(maxf(size.x * zoom, 90 * _scale), size.y * zoom)
+	rect.custom_minimum_size = Vector2(maxf(size.x * zoom, 64 * _scale), size.y * zoom)
 	return rect
 
 
@@ -654,15 +679,31 @@ func _icon(icon_name : StringName) -> Texture2D:
 # --- Saving ---
 
 
-func _save_property(property : String, value : Variant) -> void:
-	_save("%s = %s" % [property, str(value)], func(root : Node) -> void: root.set(property, value))
+## Saves a checkbox, called [param text] on the page, that sets [param property].
+func _save_check(text : String, property : String, on : bool) -> void:
+	_save("%s %s" % [text, "on" if on else "off"], func(root : Node) -> void: root.set(property, on))
 
 
-## Saves [param edit] to the building's scene and says so in the status line.
+## Saves [param edit] to the building's scene and says so in the status line. [param what] is said the
+## way the page shows it, like "Workers = 2".
 func _save(what : String, edit : Callable) -> void:
 	if _path == "":
 		return
-	_show(Saver.change(_path, edit), "Saved %s: %s" % [_path.get_file(), what])
+	_show(Saver.change(_path, edit), "Saved %s: %s" % [_facts.name if _facts != null else _path.get_file(), what])
+	saved.emit()
+	queue_refresh()
+
+
+## Asks [param question] in a small window, and runs [param action] when it is answered [param yes].
+func _ask(question : String, yes : String, action : Callable) -> void:
+	_confirm.dialog_text = question
+	_confirm.ok_button_text = yes
+	_confirmed_action = action
+	_confirm.popup_centered()
+
+
+func _on_undone(error : String) -> void:
+	_show(error, "Undone. The file is back as it was before the last change.")
 	saved.emit()
 	queue_refresh()
 
@@ -670,6 +711,7 @@ func _save(what : String, edit : Callable) -> void:
 func _show(error : String, done : String) -> void:
 	_status.text = error if error != "" else done
 	_status.modulate = ERROR_COLOR if error != "" else Color.WHITE
+	Saver.update_undo_button(_undo)
 	if error != "":
 		push_warning("Building details: " + error)
 

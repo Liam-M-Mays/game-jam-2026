@@ -1,6 +1,6 @@
 @tool
 extends VBoxContainer
-## The Buildings tab in the editor's bottom panel: one row per building scene, to compare them all.
+## The Buildings tab, in Game data in the editor's bottom panel: one row per building scene, to compare them all.
 ##
 ## It edits a building's numbers and whether it is in the build menu, and shows its total cost and warnings.
 ## Every edit is saved to the scene file straight away. The Building details tab edits one building's
@@ -30,12 +30,14 @@ const NUMBERS : Array[Dictionary] = [
 ]
 
 var _status : Label
+var _undo : Button
 var _table : Tree
 var _details_button : Button
 var _new_dialog : ConfirmationDialog
 var _new_name : LineEdit
 var _new_from : OptionButton
 var _new_in_menu : CheckBox
+var _new_check : Label
 var _facts : Array = []
 var _kinds : Array[String] = []
 var _picked := ""
@@ -67,6 +69,8 @@ func _ready() -> void:
 	refresh_button.tooltip_text = "Read every building scene again. The table also does this by itself after a change."
 	refresh_button.pressed.connect(refresh)
 	bar.add_child(refresh_button)
+	_undo = Saver.undo_button(_on_undone)
+	bar.add_child(_undo)
 	_status = Label.new()
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -105,6 +109,7 @@ func refresh() -> void:
 	_facts = Facts.read_all()
 	_kinds = Facts.kinds_of(_facts)
 	_fill_table()
+	Saver.update_undo_button(_undo)
 
 
 func _columns() -> Array[String]:
@@ -211,22 +216,29 @@ func _on_table_edited() -> void:
 	var row := _table.get_edited()
 	var column := _table.get_edited_column()
 	var path : String = row.get_metadata(0)
+	var building := row.get_text(0)
 	if column == 1:
-		_show_result(Saver.set_in_menu(path, row.is_checked(1)), "%s %s the build menu." % [path.get_file(), "added to" if row.is_checked(1) else "taken out of"])
+		_show_result(Saver.set_in_menu(path, row.is_checked(1)), "%s %s the build menu." % [building, "added to" if row.is_checked(1) else "taken out of"])
 		saved.emit()
 		queue_refresh()
 		return
 	var value := int(row.get_range(column))
 	if column >= 2 and column < 2 + NUMBERS.size():
 		var property : String = NUMBERS[column - 2].property
-		_change(path, func(root : Node) -> void: root.set(property, value), "%s = %d" % [property, value])
+		_change(path, func(root : Node) -> void: root.set(property, value), "Saved %s: %s = %d" % [building, NUMBERS[column - 2].title, value])
 	elif column == 2 + NUMBERS.size() + 1:
-		_change(path, func(root : Node) -> void: root.set("max_items", value), "max_items = %d" % value)
+		_change(path, func(root : Node) -> void: root.set("max_items", value), "Saved %s: Holds = %d" % [building, value])
 
 
 ## Changes the scene at [param path] with [param edit] and saves it, and says so in the status line.
-func _change(path : String, edit : Callable, what : String) -> void:
-	_show_result(Saver.change(path, edit), "%s: %s" % [path.get_file(), what])
+func _change(path : String, edit : Callable, done : String) -> void:
+	_show_result(Saver.change(path, edit), done)
+	saved.emit()
+	queue_refresh()
+
+
+func _on_undone(error : String) -> void:
+	_show_result(error, "Undone. The file is back as it was before the last change.")
 	saved.emit()
 	queue_refresh()
 
@@ -234,6 +246,7 @@ func _change(path : String, edit : Callable, what : String) -> void:
 func _show_result(error : String, done : String) -> void:
 	_status.text = error if error != "" else done
 	_status.modulate = Color(1, 0.55, 0.45) if error != "" else Color.WHITE
+	Saver.update_undo_button(_undo)
 	if error != "":
 		push_warning("Building table: " + error)
 
@@ -249,13 +262,19 @@ func _make_new_dialog() -> void:
 	box.add_child(name_label)
 	_new_name = LineEdit.new()
 	_new_name.placeholder_text = "Bakery"
-	_new_name.tooltip_text = "The new scene's file is named after this, like bakery.tscn."
+	_new_name.tooltip_text = "The name players see. The new scene's file is named after it, like bakery.tscn."
+	_new_name.text_changed.connect(func(_text : String) -> void: _check_new_name())
 	box.add_child(_new_name)
+	_new_check = Label.new()
+	_new_check.tooltip_text = "Make it stays off until the name is free."
+	_new_check.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_new_check)
 	var from_label := Label.new()
 	from_label.text = "Copy everything from"
 	box.add_child(from_label)
 	_new_from = OptionButton.new()
 	_new_from.tooltip_text = "The new building starts as a copy of this one: its sheet, stages, costs and rules."
+	_new_from.item_selected.connect(func(_index : int) -> void: _check_new_name())
 	box.add_child(_new_from)
 	_new_in_menu = CheckBox.new()
 	_new_in_menu.text = "Add it to the build menu"
@@ -263,7 +282,7 @@ func _make_new_dialog() -> void:
 	_new_in_menu.tooltip_text = "Put it at the end of the build menu straight away."
 	box.add_child(_new_in_menu)
 	var hint := Label.new()
-	hint.text = "It opens in Building details, so you can give it its own name and sprite sheet."
+	hint.text = "It opens in Building details, so you can give it its own sprite sheet."
 	hint.modulate = Color(1, 1, 1, 0.6)
 	box.add_child(hint)
 	_new_dialog.confirmed.connect(_make_new_building)
@@ -281,27 +300,55 @@ func _ask_new_building() -> void:
 		if facts.path == _picked:
 			_new_from.select(_new_from.item_count - 1)
 	_new_name.text = ""
+	_check_new_name()
 	_new_dialog.popup_centered(Vector2i(360, 0))
 	_new_name.grab_focus()
 
 
+## What is wrong with the typed name, or "" when a building can be made with it.
+func _new_name_problem() -> String:
+	var typed := _new_name.text.strip_edges()
+	if typed == "" or Files.file_name_for(typed) == ".tscn":
+		return "Type a name."
+	var file := Files.file_name_for(typed)
+	if FileAccess.file_exists(Files.FOLDER.path_join(file)):
+		return "%s already exists. Pick another name." % file
+	if _new_from.selected < 0:
+		return "Pick a building to copy."
+	return ""
+
+
+## Shows under the name box what the typed name makes, or why it cannot, and turns Make it on or off.
+func _check_new_name() -> void:
+	var problem := _new_name_problem()
+	_new_check.text = problem if problem != "" else "Makes %s." % Files.file_name_for(_new_name.text)
+	_new_check.modulate = Color(1, 0.55, 0.45) if problem != "" else Color(1, 1, 1, 0.6)
+	_new_dialog.get_ok_button().disabled = problem != ""
+
+
 func _make_new_building() -> void:
-	if _new_name.text.strip_edges() == "" or _new_from.selected < 0:
-		_show_result("Give the building a name.", "")
+	if _new_name_problem() != "":
 		return
+	var typed := _new_name.text.strip_edges()
 	var from : String = _new_from.get_selected_metadata()
-	var to := Files.FOLDER.path_join(Files.file_name_for(_new_name.text))
+	var to := Files.FOLDER.path_join(Files.file_name_for(typed))
 	var error := Files.copy_scene(from, to)
 	if error != "":
 		_show_result(error, "")
 		return
 	EditorInterface.get_resource_filesystem().update_file(to)
 	_picked = to
-	_show_result("", "Made %s from %s." % [to.get_file(), from.get_file()])
-	if _new_in_menu.button_pressed:
+	# The copy has the name of the building it came from. It gets the typed name, or none when the file
+	# name already reads as the typed name.
+	var wanted := typed if typed != Facts.name_from_file(to) else ""
+	error = Saver.change(to, func(root : Node) -> void: root.set("building_name", wanted))
+	_show_result(error, "Made %s from %s." % [typed, _new_from.get_item_text(_new_from.selected)])
+	if _new_in_menu.button_pressed and error == "":
 		error = Saver.set_in_menu(to, true)
 		if error != "":
-			_show_result("Made %s, but did not add it to the build menu: %s" % [to.get_file(), error], "")
+			_show_result("Made %s, but did not add it to the build menu: %s" % [typed, error], "")
+	Saver.forget()
+	Saver.update_undo_button(_undo)
 	saved.emit()
 	open_requested.emit(to)
 	queue_refresh()

@@ -345,26 +345,26 @@ stateDiagram-v2
 
 Editor plugins live in `addons/`, the folder Godot loads them from. They run only in the editor, never in the game.
 
-The building table (`addons/building_table/`, #33) adds two building tabs to the bottom panel and a warning box to the Inspector. It reads every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away.
+The building table (`addons/building_table/`, #33) adds one **Game data** tab to the bottom panel, with three pages in it, and a warning box to the Inspector. The first two pages are for buildings. They read every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away, and each page has an Undo button that puts back the file of the last change, once (`building_saver.gd` keeps its text from before).
 
 - **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost and its warnings. New building... copies a scene.
-- **Building details** (`building_page.gd`) edits one building: each stage's picture cut from the sprite sheet with its cost under it, the whole sheet with each picture marked (`sheet_view.gd`), the name, text and menu icon, and the game rules. Each warning shows in the part it is about. Picking a row in Buildings picks the building here; Edit details or a double-click opens the tab.
+- **Building details** (`building_page.gd`) edits one building. On the left are the pictures: each stage's picture cut from the sprite sheet with its cost under it, and the whole sheet with each picture marked (`sheet_view.gd`). On the right are the name, text and menu icon, and the game rules. Each warning shows in the part it is about. Stages that share one cost change together; "Shared by N" gives one stage its own cost. Picking a row in Buildings picks the building here; Edit details or a double-click opens the page.
 - **Inspector**: picking the root node of a building scene shows its warnings at the top of the Inspector (`building_inspector.gd`), with a button to open it in Building details.
 
-The same plugin adds a third tab, **Resources** (`resource_table.gd`, #174), for the things the world grows and drops. It has three pages:
+The third page, **Resources** (`resource_table.gd`, #174), is for the things the world grows and drops. It has three pages of its own:
 
 - **Trees, rocks, bushes**: one row per scene in `assets/Scenes/Resources/`, with its picture. It edits whether the world grows it (the `spawnables` list in `assets/Scenes/Env/grid.tscn`), how many, how often it grows back and whether it clumps, how many hits it takes, its food cost and how many of each drop it leaves. A second small table holds what only bushes have: food per pick, regrow time and lives. The regrow check time at the top is the grid's `respawn_interval`.
 - **Drops**: one row per scene in `assets/Scenes/Resources/Drops/`, with what leaves it and how far and how long it flies.
-- **Village rules**: the numbers in `assets/Res/village_rules.tres`, the same `VillageRules` resource `Inventory` and `Population` load.
+- **Village rules**: the numbers in `assets/Res/village_rules.tres`, the same `VillageRules` resource `Inventory` and `Population` load. Only food can be set to start in stock: wood and stone must lie in the world as drops for builders to carry, so stock of them that is only a number is a warning.
 
 Problems are listed above each table and the name of each row they are about turns orange: something that never grows, a drop count of 0, a drop scene `ResourceDrop.SCENES` does not point to, fly min over fly max, new meeples moving in while food is short. Edits save straight away, the same way as the building tabs: a scene with unsaved changes in the editor is left alone, and an open one is reloaded.
 
 ```mermaid
 flowchart LR
-    Plugin[plugin.gd<br/>adds both tabs and the Inspector box] --> Table[building_table.gd<br/>Buildings tab]
-    Plugin --> Page[building_page.gd<br/>Building details tab]
+    Plugin[plugin.gd<br/>adds the Game data tab and the Inspector box] --> Table[building_table.gd<br/>Buildings page]
+    Plugin --> Page[building_page.gd<br/>Building details page]
     Plugin --> Inspector[building_inspector.gd<br/>warnings in the Inspector]
-    Plugin --> Resources[resource_table.gd<br/>Resources tab]
+    Plugin --> Resources[resource_table.gd<br/>Resources page]
     Resources --> ResourceFacts[resource_facts.gd<br/>trees, rocks, bushes, drops, rules and their warnings]
     Resources --> Saver
     ResourceFacts -. reads .-> ResourceScenes[(assets/Scenes/Resources/*.tscn<br/>Drops/*.tscn, grid.tscn)]
@@ -374,7 +374,7 @@ flowchart LR
     Page --> Facts
     Inspector --> Facts
     Page --> Edits[building_edits.gd<br/>stage costs, adding and removing stages]
-    Table --> Saver[building_saver.gd<br/>opens, edits and saves a scene]
+    Table --> Saver[building_saver.gd<br/>opens, edits and saves a scene, and undoes the last change]
     Page --> Saver
     Saver --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
     Facts -. reads .-> Scenes[(assets/Scenes/Buildings/*.tscn)]
@@ -383,7 +383,7 @@ flowchart LR
     Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
 ```
 
-The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, and that changing one stage's cost leaves the stages that shared it alone. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
+The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, and that changing a shared stage cost changes it for every stage that shares it, until one is given its own. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
 
 A building's name is its optional `building_name`, or its file name when that is empty, so renaming a building never renames its file: saves and the build menu keep finding the scene by its path.
 

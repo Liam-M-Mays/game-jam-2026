@@ -2,9 +2,9 @@
 extends RefCounted
 ## Changes to a building's root node that need more than one property set: stage costs and stages.
 ##
-## Each stage's cost is a BuildFrame resource, and stages may share one. A change to one stage never
-## changes another: a shared frame is copied first. These run on the root of an opened scene and do not
-## save it; building_saver.gd does that.
+## Each stage's cost is a BuildFrame resource, and stages may share one. Changing a shared cost changes it
+## for every stage that shares it, until one is given its own cost. These run on the root of an opened scene
+## and do not save it; building_saver.gd does that.
 
 const BUILD_FRAME_SCRIPT := "res://assets/Scripts/Buildings/build_frame.gd"
 
@@ -15,17 +15,24 @@ static func stage_count(root : Node) -> int:
 	return build_frames if build_frames > 0 else int(root.get("hframes"))
 
 
-## Sets one cost of one stage. A stage whose frame other stages share gets its own copy first.
-## A stage with no frame yet gets one, and so does every stage before it. A value of 0 takes the kind out.
+## Sets one cost of one stage, and of every stage that shares its cost. A stage with no frame yet gets one,
+## and so does every stage before it. A value of 0 takes the kind out.
 static func set_stage_cost(root : Node, stage : int, kind : String, value : int) -> void:
 	var frames := _frames(root)
-	var frame := _own_frame(frames, stage)
+	var frame := _shared_frame(frames, stage)
 	var costs : Dictionary = frame.get("costs").duplicate()
 	if value > 0:
 		costs[kind] = value
 	else:
 		costs.erase(kind)
 	frame.set("costs", costs)
+	root.set("frames", frames)
+
+
+## Gives [param stage] its own cost, a copy of the one it shares, so changing it leaves the others alone.
+static func own_cost(root : Node, stage : int) -> void:
+	var frames := _frames(root)
+	_own_frame(frames, stage)
 	root.set("frames", frames)
 
 
@@ -69,6 +76,22 @@ static func same_cost_everywhere(root : Node) -> void:
 ## script's default, which cannot.
 static func _frames(root : Node) -> Array:
 	return (root.get("frames") as Array).duplicate()
+
+
+## The frame of [param stage] in [param frames], copied, with every stage that shared it now sharing the copy.
+## The copy keeps the scene that was loaded untouched until it is saved. Added when missing.
+static func _shared_frame(frames : Array, stage : int) -> Resource:
+	while frames.size() <= stage:
+		frames.append(load(BUILD_FRAME_SCRIPT).new())
+	var old : Resource = frames[stage]
+	if old == null:
+		frames[stage] = load(BUILD_FRAME_SCRIPT).new()
+		return frames[stage]
+	var copy : Resource = old.duplicate()
+	for index in frames.size():
+		if frames[index] == old:
+			frames[index] = copy
+	return copy
 
 
 ## The frame of [param stage] in [param frames], made its own: added when missing, copied when shared.

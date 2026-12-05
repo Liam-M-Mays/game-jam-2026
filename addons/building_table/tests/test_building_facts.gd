@@ -38,13 +38,17 @@ func test_table_reads_the_build_menu_in_order() -> void:
 	check_eq(Files.menu_paths(), want)
 
 
-func test_editing_a_shared_stage_cost_leaves_the_other_stages_alone() -> void:
+func test_a_shared_stage_cost_changes_for_every_stage_until_one_gets_its_own() -> void:
 	var root : Building = load("res://assets/Scenes/Buildings/small_hut.tscn").instantiate()
 	var shared := BuildFrame.new()
 	shared.costs = {"wood": 1}
 	root.frames = [shared, shared, shared, shared]
+	Edits.set_stage_cost(root, 1, "wood", 2)
+	check_eq(root.costs, {"wood": 8}, "every stage that shares the cost")
+	check_eq(shared.costs, {"wood": 1}, "the loaded frame is left alone until the scene is saved")
+	Edits.own_cost(root, 1)
 	Edits.set_stage_cost(root, 1, "wood", 5)
-	check_eq(root.frames[1].costs, {"wood": 5}, "the edited stage")
-	check_eq(root.frames[0].costs, {"wood": 1}, "a stage that shared its cost")
-	check_eq(root.costs, {"wood": 8}, "the total")
+	check_eq(root.frames[1].costs, {"wood": 5}, "the stage with its own cost")
+	check_eq(root.frames[0].costs, {"wood": 2}, "a stage that still shares")
+	check_eq(root.costs, {"wood": 11}, "the total")
 	root.free()
