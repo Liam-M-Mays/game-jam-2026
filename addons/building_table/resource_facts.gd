@@ -122,7 +122,11 @@ static func rules_warnings(village : Resource) -> Array[String]:
 		found.append("Meeples move in while food runs out: New meeples above (%d%%) should be more than Short of food below (%d%%)." % [grow, starve])
 	if float(village.get("grow_min_delay")) > float(village.get("grow_max_delay")):
 		found.append("The shortest wait for a new meeple is longer than the longest wait.")
-	var start_food : int = (village.get("start_stock") as Dictionary).get("food", 0)
+	var stock : Dictionary = village.get("start_stock")
+	for kind in stock:
+		if kind != "food" and int(stock[kind]) > 0:
+			found.append("It starts with %d %s in stock, but builders can only carry %s from drops in the world, so building sites wait for it forever. Take it out of start_stock in %s." % [stock[kind], kind, kind, RULES_PATH.get_file()])
+	var start_food : int = stock.get("food", 0)
 	var cap : int = village.get("base_food_cap")
 	if start_food > cap:
 		found.append("It starts with %d food but holds only %d without a silo." % [start_food, cap])

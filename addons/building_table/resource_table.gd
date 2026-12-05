@@ -1,13 +1,14 @@
 @tool
 extends VBoxContainer
-## The Resources tab in the editor's bottom panel, with three pages:
+## The Resources tab, in Game data in the editor's bottom panel, with three pages:
 ##
 ## - Trees, rocks, bushes: one row per scene in Scenes/Resources, to compare how they grow, how hard they
 ##   are to break and what they leave.
 ## - Drops: one row per drop scene, like wood and stone.
 ## - Village rules: the food and growth numbers in village_rules.tres.
 ##
-## Every edit is saved to the file straight away, and the line at the top says what was saved.
+## Every edit is saved to the file straight away, the line at the top says what was saved, and Undo puts
+## the last one back.
 
 const Facts := preload("res://addons/building_table/resource_facts.gd")
 const Saver := preload("res://addons/building_table/building_saver.gd")
@@ -59,6 +60,7 @@ const DROP_NUMBERS : Array[Dictionary] = [
 var _scale := 1.0
 var _status : Label
 var _open_button : Button
+var _undo : Button
 var _pages : TabContainer
 var _growers_tree : Tree
 var _bushes_tree : Tree
@@ -91,6 +93,10 @@ func _ready() -> void:
 	refresh_button.tooltip_text = "Read every file again. The tab also does this by itself after a change."
 	refresh_button.pressed.connect(refresh)
 	bar.add_child(refresh_button)
+	_undo = Saver.undo_button(func(error : String) -> void:
+		_show(error, "Undone. The file is back as it was before the last change.")
+		queue_refresh())
+	bar.add_child(_undo)
 	_status = Label.new()
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -142,6 +148,7 @@ func refresh() -> void:
 	_fill_drops()
 	_update_rules()
 	_update_open_button()
+	Saver.update_undo_button(_undo)
 
 
 # --- Trees, rocks, bushes ---
@@ -165,7 +172,7 @@ func _growers_page() -> Control:
 	every.tooltip_text = _interval.tooltip_text
 	every.mouse_filter = Control.MOUSE_FILTER_PASS
 	_interval.value_changed.connect(func(value : float) -> void:
-		_save_scene(Facts.GRID_SCENE, "regrow check every %ss" % str(value), func(root : Node) -> void: root.set("respawn_interval", value)))
+		_save_scene(Facts.GRID_SCENE, "Saved the world: Regrow check every %s s" % str(value), func(root : Node) -> void: root.set("respawn_interval", value)))
 	top.add_child(_interval)
 	top.add_child(_hint("Click a number to change it. It saves straight away. Hover a title to see what it means."))
 	_growers_problems = VBoxContainer.new()
@@ -226,15 +233,16 @@ func _cell_changed(row : TreeItem, column : int) -> void:
 	var spec : Dictionary = row.get_metadata(column)
 	if spec.has("world"):
 		var on := row.is_checked(column)
-		_save_scene(Facts.GRID_SCENE, "%s %s the world" % [path.get_file(), "added to" if on else "taken out of"],
+		_save_scene(Facts.GRID_SCENE, "%s %s the world." % [row.get_text(0), "added to" if on else "taken out of"],
 			func(grid : Node) -> void: _set_in_world(grid, path, on))
 		return
 	var value : Variant = _value_of(row, column, spec)
+	var shown := String.num(row.get_range(column), step_decimals(spec.step)) + ("%" if spec.get("percent", false) else "")
+	var done := "Saved %s: %s = %s" % [row.get_text(0), spec.title, shown]
 	if spec.has("drop"):
-		_save_scene(path, "%s drops = %d" % [spec.title.to_lower(), value],
-			func(root : Node) -> void: _set_drop(root, spec.drop, int(value)))
+		_save_scene(path, done, func(root : Node) -> void: _set_drop(root, spec.drop, int(value)))
 	else:
-		_save_scene(path, "%s = %s" % [spec.property, str(value)], func(root : Node) -> void: root.set(spec.property, value))
+		_save_scene(path, done, func(root : Node) -> void: root.set(spec.property, value))
 
 
 static func _set_in_world(grid : Node, path : String, on : bool) -> void:
@@ -310,13 +318,14 @@ func _rules_page() -> Control:
 	parts.add_theme_constant_override("v_separation", int(8 * _scale))
 	page.add_child(parts)
 
+	# Only food can start as a number in stock: wood and stone must lie in the world as drops to be carried.
+	var start := _part(parts, "Start of the game")
+	var start_food := _rules_spin(start, "Start food", 0, 999, 1, "",
+		"How much food a new game starts with. Wood and stone are not here: builders carry them from drops in the world.",
+		func(village : Resource) -> float: return float((village.get("start_stock") as Dictionary).get("food", 0)))
+	start_food.value_changed.connect(func(value : float) -> void:
+		_save_rules("Start food = %d" % int(value), func(village : Resource) -> void: _set_start(village, "food", int(value))))
 	var food := _part(parts, "Food")
-	for kind in _stock_kinds():
-		var spin := _rules_spin(food, "Start %s" % kind, 0, 999, 1, "",
-			"How much %s a new game starts with." % kind,
-			func(village : Resource) -> float: return float((village.get("start_stock") as Dictionary).get(kind, 0)))
-		spin.value_changed.connect(func(value : float) -> void:
-			_save_rules("start %s = %d" % [kind, int(value)], func(village : Resource) -> void: _set_start(village, kind, int(value))))
 	_rules_number(food, "Food without a silo", "base_food_cap", 0, 999, 1, "",
 		"The food the village can hold before it builds a silo.")
 	_rules_number(food, "Food each meeple needs", "food_per_meeple", 0.1, 50, 0.1, "",
@@ -325,7 +334,7 @@ func _rules_page() -> Control:
 		"The chance that a meeple dies each time it works (a hit, a farm harvest, a delivery) while the village has no food.",
 		func(village : Resource) -> float: return snappedf(float(village.get("death_chance_per_action")) * 100.0, 0.1))
 	death.value_changed.connect(func(value : float) -> void:
-		_save_rules("death chance = %s%%" % str(value), func(village : Resource) -> void: village.set("death_chance_per_action", value / 100.0)))
+		_save_rules("Death chance with no food = %s%%" % str(value), func(village : Resource) -> void: village.set("death_chance_per_action", value / 100.0)))
 
 	var growth := _part(parts, "Food bar and growth")
 	_rules_number(growth, "Short of food below", "starve_below", 0, 100, 1, "%",
@@ -359,7 +368,7 @@ func _rules_number(grid : GridContainer, text : String, property : String, low :
 	var spin := _rules_spin(grid, text, low, high, step, suffix, tip, func(village : Resource) -> float: return float(village.get(property)))
 	var whole := step >= 1.0
 	spin.value_changed.connect(func(value : float) -> void:
-		_save_rules("%s = %s" % [property, str(value)], func(village : Resource) -> void: village.set(property, int(value) if whole else value)))
+		_save_rules("%s = %s%s" % [text, String.num(value, step_decimals(step)), suffix], func(village : Resource) -> void: village.set(property, int(value) if whole else value)))
 
 
 func _rules_spin(grid : GridContainer, text : String, low : float, high : float, step : float, suffix : String, tip : String, value_of : Callable) -> SpinBox:
@@ -389,17 +398,6 @@ static func _set_start(village : Resource, kind : String, value : int) -> void:
 	else:
 		stock.erase(kind)
 	village.set("start_stock", stock)
-
-
-## Food, then every kind meeples carry.
-static func _stock_kinds() -> Array[String]:
-	var kinds : Array[String] = ["food"]
-	var carried : Array[String] = []
-	for kind in ResourceDrop.SCENES:
-		carried.append(kind)
-	carried.sort()
-	kinds.append_array(carried)
-	return kinds
 
 
 # --- Small builders ---
@@ -586,11 +584,13 @@ func _pick(tree : Tree) -> void:
 func _update_open_button() -> void:
 	if _pages.current_tab == 2:
 		_open_button.text = "Show in Inspector"
+		_open_button.icon = _icon(&"Object")
 		_open_button.disabled = false
 		_open_button.tooltip_text = "Open %s in the Inspector, to see every value it has." % Facts.RULES_PATH.get_file()
 		return
 	var row := _picked_row()
 	_open_button.text = "Open scene"
+	_open_button.icon = _icon(&"PackedScene")
 	_open_button.disabled = row == null
 	_open_button.tooltip_text = "Open the picked row's scene, to move its collision box or change where it grows (its curve). Double-clicking a row does the same." if row != null else "Pick a row first."
 
@@ -615,9 +615,9 @@ func _picked_row() -> TreeItem:
 # --- Saving ---
 
 
-## Changes the scene at [param path] with [param edit], saves it and says so in the status line.
-func _save_scene(path : String, what : String, edit : Callable) -> void:
-	_show(Saver.change(path, edit), "Saved %s: %s" % [path.get_file(), what])
+## Changes the scene at [param path] with [param edit], saves it and says [param done] in the status line.
+func _save_scene(path : String, done : String, edit : Callable) -> void:
+	_show(Saver.change(path, edit), done)
 	queue_refresh()
 
 
@@ -626,15 +626,17 @@ func _save_scene(path : String, what : String, edit : Callable) -> void:
 func _save_rules(what : String, edit : Callable) -> void:
 	var village := Facts.rules()
 	edit.call(village)
+	Saver.remember(Facts.RULES_PATH)
 	var error := ResourceSaver.save(village, Facts.RULES_PATH)
 	village.emit_changed()
 	_show("Could not save %s: %s" % [Facts.RULES_PATH.get_file(), error_string(error)] if error != OK else "",
-		"Saved %s: %s" % [Facts.RULES_PATH.get_file(), what])
+		"Saved village rules: %s" % what)
 	queue_refresh()
 
 
 func _show(error : String, done : String) -> void:
 	_status.text = error if error != "" else done
 	_status.modulate = ERROR_COLOR if error != "" else Color.WHITE
+	Saver.update_undo_button(_undo)
 	if error != "":
 		push_warning("Resources: " + error)
