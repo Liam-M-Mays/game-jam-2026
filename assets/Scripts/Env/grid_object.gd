@@ -13,6 +13,10 @@ const HOVER_CELL_ALPHA := 0.5
 @export_range(1, 4) var footprint_depth := 1
 @export var effect_offset := Vector2.ZERO
 @export var hoverable := true
+## The fine cells meeples walk around. Each cell of the footprint has two fine columns and two fine rows
+## (see WalkGrid), so x runs from 0 to 2 * footprint - 1 and y from 0 to 2 * footprint_depth - 1, counted
+## from the first cell, the back-left one. Fine cells off the footprint block nothing. Empty: meeples walk over it.
+@export var walk_cells : Array[Vector2i] = []
 
 var grid : Grid
 var cells : Array[Cell] = []
@@ -20,9 +24,6 @@ var cells : Array[Cell] = []
 var _base_scale : Vector2
 var _base_offset : Vector2
 var _tweens := {}
-## The box meeples walk around, read from the "Base" child. See walk_base.
-var _walk_base := Rect2()
-var _walk_base_read := false
 
 func _ready() -> void:
 	_base_scale = scale
@@ -35,31 +36,13 @@ func _ready() -> void:
 	area.input_event.connect(_on_area_input_event)
 	area.mouse_entered.connect(_set_hovered.bind(true))
 	area.mouse_exited.connect(_set_hovered.bind(false))
-	# The Base is only read, once. Freeing it now, not at the end of the frame, saves a node per
-	# building while a save loads.
-	walk_base()
-	var base := get_node_or_null(^"Base")
-	if base != null:
-		base.free()
 
 func _on_clicked() -> void:
 	pass
 
-## The box at the foot of the art that meeples walk around, in art pixels from the first cell's position.
-## It is the ReferenceRect child named "Base", drawn only in the editor. With no Base, meeples walk over it.
-## WalkGrid keeps the box inside the object's own cells, whatever it says.
-func walk_base() -> Rect2:
-	if not _walk_base_read:
-		_walk_base_read = true
-		var base := get_node_or_null(^"Base") as ReferenceRect
-		# The offsets, not position and size: those are only worked out once the rect is in the tree.
-		if base != null:
-			_walk_base = Rect2(base.offset_left, base.offset_top, base.offset_right - base.offset_left, base.offset_bottom - base.offset_top)
-	return _walk_base
-
-## True when meeples walk around this object's base.
+## True when meeples walk around part of this object: its walk_cells.
 func blocks_walking() -> bool:
-	return walk_base().has_area()
+	return not walk_cells.is_empty()
 
 func set_selected(on : bool, tint := Color.WHITE) -> void:
 	material.set_shader_parameter("selected", on)

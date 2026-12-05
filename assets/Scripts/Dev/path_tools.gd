@@ -3,7 +3,7 @@ class_name PathTools
 ## The Paths tab of the dev menu: how meeples find their way.
 ##
 ## Two views, which stay on while the menu is closed:
-## - Walk map: tints the fine cells of WalkGrid. Red on a building's base, brown on a road, dark off the world.
+## - Walk map: tints the fine cells of WalkGrid. Red on a building's walk area, brown on any kind of road, dark off the world.
 ## - All routes: draws the way ahead of every meeple on screen. See Meeple.add_way_lines.
 ## M, or the tab's button, adds SPAWN_COUNT meeples at the Town Hall.
 ## The Inspect tab shows one clicked meeple's way, and the Perf tab the route queue's numbers.
@@ -89,7 +89,7 @@ func _screen_pixel() -> float:
 func _view_rect() -> Rect2:
 	return get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 
-## Makes the walk map's textures again when a base or a road came or went since they were made.
+## Makes the walk map's textures again when a walk area or a road came or went since they were made.
 func _update_walk_map() -> void:
 	var walk := grid.walk
 	if walk == null or walk.changes == _map_changes:
