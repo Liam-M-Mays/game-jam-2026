@@ -42,8 +42,13 @@ var _tooltip: PanelContainer
 var _tooltip_label: RichTextLabel
 
 
+## The name the player sees for [param scene]: its root's building_name, or else its file name.
 static func display_name(scene: PackedScene) -> String:
-	return scene.resource_path.get_file().get_basename().trim_suffix("_build").capitalize()
+	var state := scene.get_state()
+	for index in state.get_node_property_count(0):
+		if state.get_node_property_name(0, index) == &"building_name" and state.get_node_property_value(0, index) != "":
+			return state.get_node_property_value(0, index)
+	return Building.name_from_path(scene.resource_path)
 
 
 func _ready() -> void:

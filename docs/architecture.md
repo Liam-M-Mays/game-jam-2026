@@ -21,6 +21,7 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [How meeples find their way](#how-meeples-find-their-way)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
+- [Editor tools](#editor-tools)
 - [Class diagrams](#class-diagrams)
 
 ## The three layers
@@ -351,6 +352,58 @@ stateDiagram-v2
     SettingsScreen --> [*]: Quit game
 ```
 
+## Editor tools
+
+Editor plugins live in `addons/`, the folder Godot loads them from. They run only in the editor, never in the game.
+
+The building table (`addons/building_table/`, #33) adds one **Game data** tab to the bottom panel, with three pages in it, and a warning box to the Inspector. The first two pages are for buildings. They read every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away, and each page has an Undo button that puts back the file of the last change, once (`building_saver.gd` keeps its text from before). When that change also made a new file, like New building... or New resource..., Undo moves the new file to the trash too.
+
+- **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost, a Special column that sums up the values only its kind has (a road's speed and prefer, a silo's food capacity), and its warnings. New building... copies a scene, so a copy of a road is a road.
+- **Building details** (`building_page.gd`) edits one building. On the left are the stages: each stage's picture cut from the sprite sheet with its cost under it. A road has no stages, so its left side is one Picture part instead. On the right are the name, text and menu icon, the game rules, the special values, the walk area, and the whole sprite sheet with each picture marked (`sheet_view.gd`). Each warning shows in the part it is about. Stages that share one cost change together; "Shared by N" gives one stage its own cost. Picking a row in Buildings picks the building here; Edit details or a double-click opens the page.
+  - **Special values** ("Road values", "Barn values"): every exported value the building's script, and any script between it and `Building`, adds. They are found from the script's property list, not by name, so a new kind of building shows its values with no change here. Numbers (with the step and range of an `@export_range`), ticks, text, choices and colours can be changed; scenes, lists and nodes are shown as text. A pile's Holds and the Town Hall's meeple counts keep their own rows. The ## comment above a value is its tooltip.
+  - **Walk area** (`walk_view.gd`): the finished picture over the footprint's grid cells and their fine cells, drawn where the game draws them for a building on grid cell (0, 0). Left-click or drag paints fine cells red, right-click or drag clears them, and Clear and Fill footprint set them all. One stroke is one save to `walk_cells`, so Undo takes back a whole stroke. `fine_cell` in `walk_view.gd` finds the fine cells with the same sums as `WalkGrid._area_ids`.
+  - Rows a building does not use are left out, in both pages: the facts list them in `unused`. The Town Hall has no Unlock. A road (`Road`) has no stages, costs, workers, hauls, footprint, walk area, ghost or menu icon: it is free, laid at once by dragging, and its button shows a piece of its art. Its art is drawn in its tint.
+- **Inspector**: picking the root node of a building scene shows its warnings at the top of the Inspector (`building_inspector.gd`), with a button to open it in Building details.
+
+The third page, **Resources** (`resource_table.gd`, #174), is for the things the world grows and drops. It has three pages of its own:
+
+- **Trees, rocks, bushes**: one row per scene in `assets/Scenes/Resources/`, with its picture. It edits whether the world grows it (the `spawnables` list in `assets/Scenes/Env/grid.tscn`), how many, how often it grows back and whether it clumps, how many hits it takes, its food cost and how many of each drop it leaves. A second small table holds what only bushes have: food per pick, regrow time and lives. The regrow check time at the top is the grid's `respawn_interval`. **New resource...** copies a tree, rock or bush scene beside the others, with a new uid and its own root name (`building_files.gd` `copy_scene`, the same as New building), and by default adds it to the `spawnables` list so the world grows it. It refuses a name that would show the same as a scene there is (`big_tree.tscn` beside `big-tree.tscn` both read "Big Tree"), and it says how many the copy will grow, because it keeps the Count of the one it copies. Undo takes it back. Then **Change picture...** opens (`picture_dialog.gd`): a tree or rock gets one picture, a whole image or a box of a sheet; a bush gets its `SpriteFrames` cut from a row of equal pictures. A picture too big for the window is shown smaller there.
+- **Drops**: one row per scene in `assets/Scenes/Resources/Drops/`, with what leaves it and how far and how long it flies.
+- **Village rules**: the numbers in `assets/Res/village_rules.tres`, the same `VillageRules` resource `Inventory` and `Population` load. Only food can be set to start in stock: wood and stone must lie in the world as drops for builders to carry, so stock of them that is only a number is a warning.
+
+Problems are listed above each table and the name of each row they are about turns orange: something that never grows, a scene nothing uses (not in the world's list and no file outside `addons/` loads it by path or uid; one only tests load says so, and not to delete it), a drop count of 0, a drop scene `ResourceDrop.SCENES` does not point to, fly min over fly max, new meeples moving in while food is short. Edits save straight away, the same way as the building tabs: a scene with unsaved changes in the editor is left alone, and an open one is reloaded.
+
+```mermaid
+flowchart LR
+    Plugin[plugin.gd<br/>adds the Game data tab and the Inspector box] --> Table[building_table.gd<br/>Buildings page]
+    Plugin --> Page[building_page.gd<br/>Building details page]
+    Plugin --> Inspector[building_inspector.gd<br/>warnings in the Inspector]
+    Plugin --> Resources[resource_table.gd<br/>Resources page]
+    Resources --> ResourceFacts[resource_facts.gd<br/>trees, rocks, bushes, drops, rules and their warnings]
+    Resources --> Saver
+    Resources --> Picture[picture_dialog.gd<br/>Change picture window]
+    Resources --> Files
+    ResourceFacts -. reads .-> ResourceScenes[(assets/Scenes/Resources/*.tscn<br/>Drops/*.tscn, grid.tscn)]
+    Resources -. saves .-> Rules[(village_rules.tres)]
+    Page --> Sheet[sheet_view.gd<br/>the whole sheet, marked]
+    Page --> Walk[walk_view.gd<br/>the walk area, painted]
+    Table --> Facts[building_facts.gd<br/>numbers, look and warnings of one scene]
+    Page --> Facts
+    Inspector --> Facts
+    Page --> Edits[building_edits.gd<br/>stage costs, adding and removing stages]
+    Table --> Saver[building_saver.gd<br/>opens, edits and saves a scene, and undoes the last change]
+    Page --> Saver
+    Saver --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
+    Facts -. reads .-> Scenes[(assets/Scenes/Buildings/*.tscn)]
+    Saver -. saves .-> Scenes
+    Saver -. saves .-> ResourceScenes
+    Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
+```
+
+The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. The editor keeps only a building script's exported values, so the special values and the walk area must be `@export`s to show. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, that changing a shared stage cost changes it for every stage that shares it, until one is given its own, that a road lists its speed, prefer and tint as special values, and that the walk area page blocks the same fine cells as `WalkGrid` in every row phase. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
+
+A building's name is its optional `building_name`, or its file name when that is empty, so renaming a building never renames its file: saves and the build menu keep finding the scene by its path.
+
 ## Class diagrams
 
 Three diagrams cover 65 of the 71 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
@@ -512,6 +565,7 @@ classDiagram
         +frames: Array[BuildFrame]
         +min_to_start: Dictionary[String, int]
         +required_town_hall_level: int
+        +building_name: String
         +description: String
         +worker_slots: int
         +max_hauls: int
@@ -541,6 +595,8 @@ classDiagram
         +take_down(kind): ResourceDrop
         +moved_from(): Building / is_coming_down(): bool
         +icon(): Texture2D
+        +display_name(): String
+        +name_from_path(path) static
         +can_place_at() / placement_area()
         +area_at(grid, anchor): Array[Cell]
         +build_after(scene): PackedScene
