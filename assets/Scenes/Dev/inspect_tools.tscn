@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/inspect_tools.gd" id="1_inspect"]
+
+[node name="InspectTools" type="Node2D" node_paths=PackedStringArray("pick_button", "hall_button", "clear_button", "title_label", "details_label", "close_button", "page", "readout")]
+script = ExtResource("1_inspect")
+pick_button = NodePath("Page/Pick")
+hall_button = NodePath("Page/Buttons/Hall")
+clear_button = NodePath("Page/Buttons/Clear")
+title_label = NodePath("Readout/Box/Top/Title")
+details_label = NodePath("Readout/Box/Details")
+close_button = NodePath("Readout/Box/Top/Close")
+title = "Inspect"
+page = NodePath("Page")
+readout = NodePath("Readout")
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Pick" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Press, then left click a building or a meeple to see what it is doing. Esc or a right click stops picking."
+focus_mode = 0
+toggle_mode = true
+text = "Pick with the mouse"
+
+[node name="Buttons" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="Hall" type="Button" parent="Page/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Inspects the Town Hall and moves the camera to it."
+focus_mode = 0
+text = "Town Hall"
+
+[node name="Clear" type="Button" parent="Page/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Lets go of what is inspected and hides its details."
+focus_mode = 0
+text = "Clear"
+
+[node name="Hint" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "The details show at the top left and stay while this menu is closed. The Jobs tab picks here too."
+autowrap_mode = 3
+
+[node name="Readout" type="PanelContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Readout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Top" type="HBoxContainer" parent="Readout/Box"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Readout/Box/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Inspect"
+text_overrun_behavior = 3
+
+[node name="Close" type="Button" parent="Readout/Box/Top"]
+layout_mode = 2
+tooltip_text = "Lets go of what is inspected and hides these details."
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "Close"
+
+[node name="Details" type="Label" parent="Readout/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3

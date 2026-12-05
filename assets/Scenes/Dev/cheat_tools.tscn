@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/cheat_tools.gd" id="1_cheats"]
+
+[node name="CheatTools" type="Node2D" node_paths=PackedStringArray("page", "kind_list", "amount_box", "add_button", "fill_food_button", "finish_button", "instant_box", "unlock_box", "level_box", "level_button", "level_label")]
+script = ExtResource("1_cheats")
+title = "Cheats"
+page = NodePath("Page")
+kind_list = NodePath("Page/Give/Kind")
+amount_box = NodePath("Page/Give/Amount")
+add_button = NodePath("Page/Give/Add")
+fill_food_button = NodePath("Page/FillFood")
+finish_button = NodePath("Page/Finish")
+instant_box = NodePath("Page/Instant")
+unlock_box = NodePath("Page/Unlock")
+level_box = NodePath("Page/Hall/Level")
+level_button = NodePath("Page/Hall/Set")
+level_label = NodePath("Page/HallNow")
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="ResourcesTitle" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Resources"
+
+[node name="Give" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="Kind" type="OptionButton" parent="Page/Give"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+tooltip_text = "What to add. All adds the amount of each."
+focus_mode = 0
+selected = 0
+item_count = 4
+popup/item_0/text = "Wood"
+popup/item_0/id = 0
+popup/item_1/text = "Stone"
+popup/item_1/id = 1
+popup/item_2/text = "Food"
+popup/item_2/id = 2
+popup/item_3/text = "All"
+popup/item_3/id = 3
+
+[node name="Amount" type="SpinBox" parent="Page/Give"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "How many to add."
+min_value = 1.0
+max_value = 10000.0
+value = 100.0
+rounded = true
+
+[node name="Add" type="Button" parent="Page/Give"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+tooltip_text = "Wood and stone fill the piles first. The rest lands on the ground by the Town Hall. Food stops at the food cap."
+focus_mode = 0
+text = "Add"
+
+[node name="FillFood" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Fills the food store up to its cap. Silos raise the cap."
+focus_mode = 0
+text = "Fill food"
+
+[node name="Sep1" type="HSeparator" parent="Page"]
+layout_mode = 2
+
+[node name="BuildingsTitle" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Buildings"
+
+[node name="Finish" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Finishes every building site now, for free. Sites waiting for their land get it cleared and are finished too."
+focus_mode = 0
+text = "Finish all sites"
+
+[node name="Instant" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "Every site you place is finished at once, for free. You still need the materials to place it."
+focus_mode = 0
+text = "Instant build"
+
+[node name="Unlock" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "Every building in the build menu can be placed, whatever the Town Hall's level."
+focus_mode = 0
+text = "Unlock all buildings"
+
+[node name="Sep2" type="HSeparator" parent="Page"]
+layout_mode = 2
+
+[node name="HallTitle" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Town Hall"
+
+[node name="Hall" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="Level" type="SpinBox" parent="Page/Hall"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The level to set the Town Hall to."
+min_value = 1.0
+max_value = 5.0
+value = 1.0
+rounded = true
+prefix = "Level"
+
+[node name="Set" type="Button" parent="Page/Hall"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+tooltip_text = "Sets the Town Hall to this level. Going up unlocks buildings as a real upgrade does."
+focus_mode = 0
+text = "Set level"
+
+[node name="HallNow" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Now level 1"

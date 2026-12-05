@@ -39,5 +39,6 @@ func _on_toast_requested(_text : String, kind : int) -> void:
 	if kind != GameState.ToastKind.WARNING:
 		return
 	_warning.play()
-	if GameState.speed > GameState.SPEEDS[NORMAL_SPEED_INDEX]:
+	# A speed the dev tools set stays: they run the game fast on purpose.
+	if GameState.speed > GameState.SPEEDS[NORMAL_SPEED_INDEX] and not GameState.has_dev_speed():
 		GameState.set_speed_index(NORMAL_SPEED_INDEX)

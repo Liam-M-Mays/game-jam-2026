@@ -21,6 +21,9 @@ const GROW_DURATION := 0.5
 @export var edge_distance_curve : Curve
 @export var cluster_bonus := 0.0
 
+## Names that its scene's file name does not give.
+const NAMES := {"george_bush": "Berry bush"}
+
 ## Its data on the grid. The wobble count lives there, so it stays while the tree is drawn by its row.
 var standing : Standing
 var _job : Job = null
@@ -85,6 +88,22 @@ func restore_mark(_clearing : bool) -> void:
 ## True when a bush is being cut down rather than picked. Only bushes are ever picked.
 func is_clearing() -> bool:
 	return true
+
+## Takes it off the grid at once, with no drops. A job on it ends. Land kept for a building stays kept,
+## so a building waiting for this land goes ahead. The dev tools' clear brush uses this.
+func remove_now() -> void:
+	if _job != null:
+		JobSystem.cancel(_job)
+		_set_job(null)
+	grid.remove(self)
+
+## Its name, from its scene's file name: "Tree", "Big rock". The dev tools show it.
+func display_name() -> String:
+	var file := scene_file_path.get_file().get_basename()
+	if NAMES.has(file):
+		return NAMES[file]
+	var words := file.replace("-", " ").replace("_", " ")
+	return words.left(1).to_upper() + words.substr(1)
 
 func can_harvest() -> bool:
 	return standing.wobbles < wobbles_to_break

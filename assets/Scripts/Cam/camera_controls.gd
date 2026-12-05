@@ -8,8 +8,11 @@ class_name CameraControls
 @export var key_zoom_speed: float = 2.0
 
 var _panning := false
+var _last_frame_usec := 0
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
+	# Real time, not game time: the camera moves the same at any game speed, and while the dev tools hold the game still.
+	var delta := _real_delta()
 	var move := Vector2(
 		_key_axis(KEY_A, KEY_D),
 		_key_axis(KEY_W, KEY_S)
@@ -19,7 +22,17 @@ func _process(delta: float) -> void:
 	if zoom_input != 0.0:
 		zoom_by(pow(key_zoom_speed, zoom_input * delta * Settings.multiplier(&"zoom_sensitivity")))
 
+## The seconds since the last frame, at most a tenth of a second, whatever the game's speed.
+func _real_delta() -> float:
+	var now := Time.get_ticks_usec()
+	var seconds := 0.0 if _last_frame_usec == 0 else minf((now - _last_frame_usec) / 1000000.0, 0.1)
+	_last_frame_usec = now
+	return seconds
+
+## Typing in a text box, like the dev console, does not move the camera.
 func _key_axis(negative: Key, positive: Key) -> float:
+	if InputMode.is_typing():
+		return 0.0
 	return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))
 
 func _unhandled_input(event: InputEvent) -> void:

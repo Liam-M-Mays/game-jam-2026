@@ -108,6 +108,10 @@ var _path_queue : Array[Meeple] = []
 ## The dev tools read them.
 var paths_found := 0
 var path_usec := 0
+## The time the meeples took to move, work and draw, in microseconds, since the world opened. Measured in debug
+## builds only, for the dev tools' Perf overlay.
+var meeple_usec := 0
+var _measure := OS.is_debug_build()
 
 func _ready() -> void:
 	var started := Time.get_ticks_usec()
@@ -362,6 +366,13 @@ func _make_way(box : Rect2) -> void:
 ## Every meeple on this grid, dead ones too until they have faded. Do not change the list.
 func meeples() -> Array[Meeple]:
 	return _meeples
+
+## How many trees, rocks and bushes stand on this grid.
+func standing_count() -> int:
+	var count := 0
+	for kind in _spawnables:
+		count += kind.count
+	return count
 
 ## How many meeples wait for a route.
 func path_queue_size() -> int:
@@ -703,12 +714,15 @@ func _load_spawnables() -> Array[Spawnable]:
 
 func _process(delta : float) -> void:
 	_serve_paths()
+	var started := Time.get_ticks_usec() if _measure else 0
 	var i := 0
 	while i < _meeples.size():
 		if _meeples[i].tick(delta):
 			i += 1
 		else:
 			_meeples.remove_at(i)
+	if _measure:
+		meeple_usec += Time.get_ticks_usec() - started
 	_update_hover()
 	_sleep_still()
 	_regrow_asleep(delta)
