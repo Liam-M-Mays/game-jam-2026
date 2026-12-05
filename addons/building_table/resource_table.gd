@@ -3,7 +3,7 @@ extends VBoxContainer
 ## The Resources tab, in Game data in the editor's bottom panel, with three pages:
 ##
 ## - Trees, rocks, bushes: one row per scene in Scenes/Resources, to compare how they grow, how hard they
-##   are to break and what they leave.
+##   are to break and what they leave. New resource... copies one, and Change picture... gives one a new look.
 ## - Drops: one row per drop scene, like wood and stone.
 ## - Village rules: the food and growth numbers in village_rules.tres.
 ##
@@ -12,6 +12,8 @@ extends VBoxContainer
 
 const Facts := preload("res://addons/building_table/resource_facts.gd")
 const Saver := preload("res://addons/building_table/building_saver.gd")
+const Files := preload("res://addons/building_table/building_files.gd")
+const PictureDialog := preload("res://addons/building_table/picture_dialog.gd")
 const MIN_HEIGHT := 360.0
 ## How tall a picture in a row is drawn, at most, before the editor's scale.
 const PICTURE_HEIGHT := 30.0
@@ -60,6 +62,14 @@ const DROP_NUMBERS : Array[Dictionary] = [
 var _scale := 1.0
 var _status : Label
 var _open_button : Button
+var _new_button : Button
+var _picture_button : Button
+var _new_dialog : ConfirmationDialog
+var _new_name : LineEdit
+var _new_from : OptionButton
+var _new_in_world : CheckBox
+var _new_check : Label
+var _picture_dialog : ConfirmationDialog
 var _undo : Button
 var _pages : TabContainer
 var _growers_tree : Tree
@@ -87,6 +97,17 @@ func _ready() -> void:
 	_open_button.icon = _icon(&"PackedScene")
 	_open_button.pressed.connect(_open_picked)
 	bar.add_child(_open_button)
+	_new_button = Button.new()
+	_new_button.text = "New resource..."
+	_new_button.icon = _icon(&"Add")
+	_new_button.tooltip_text = "Make a new tree, rock or bush: a copy of one there is, with its own name and file."
+	_new_button.pressed.connect(_ask_new_resource)
+	bar.add_child(_new_button)
+	_picture_button = Button.new()
+	_picture_button.text = "Change picture..."
+	_picture_button.icon = _icon(&"Texture2D")
+	_picture_button.pressed.connect(_ask_picture)
+	bar.add_child(_picture_button)
 	var refresh_button := Button.new()
 	refresh_button.text = "Refresh"
 	refresh_button.icon = _icon(&"Reload")
@@ -117,6 +138,11 @@ func _ready() -> void:
 	tab_bar.set_tab_tooltip(1, "What trees and rocks leave behind: how far it flies and what leaves it.")
 	tab_bar.set_tab_tooltip(2, "The village's food and growth numbers, from %s." % Facts.RULES_PATH.get_file())
 	_pages.tab_changed.connect(func(_tab : int) -> void: _update_open_button())
+	_make_new_dialog()
+	_picture_dialog = PictureDialog.new()
+	_picture_dialog.picked.connect(func(path : String, edit : Callable) -> void:
+		_save_scene(path, "Saved %s: new picture" % Facts.name_of(path), edit))
+	add_child(_picture_dialog)
 	_update_open_button()
 
 	visibility_changed.connect(func() -> void:
@@ -582,6 +608,12 @@ func _pick(tree : Tree) -> void:
 
 
 func _update_open_button() -> void:
+	var growers_page := _pages.current_tab == 0
+	_new_button.visible = growers_page
+	_picture_button.visible = growers_page
+	var grower := _picked_grower()
+	_picture_button.disabled = grower == null
+	_picture_button.tooltip_text = "Give %s a new picture, or for a bush a new row of pictures." % grower.name if grower != null else "Pick a tree, rock or bush row first."
 	if _pages.current_tab == 2:
 		_open_button.text = "Show in Inspector"
 		_open_button.icon = _icon(&"Object")
@@ -603,6 +635,22 @@ func _open_picked() -> void:
 		EditorInterface.open_scene_from_path(_picked_row().get_metadata(0))
 
 
+## The picked tree, rock or bush when the Trees, rocks, bushes page is showing, or null.
+func _picked_grower() -> Facts.Grower:
+	if _pages.current_tab != 0 or _picked_row() == null:
+		return null
+	for g in _growers:
+		if g.path == _picked:
+			return g
+	return null
+
+
+func _ask_picture() -> void:
+	var grower := _picked_grower()
+	if grower != null:
+		_picture_dialog.open(grower.path, grower.name, grower.is_bush)
+
+
 ## The picked row on the page that is showing, or null.
 func _picked_row() -> TreeItem:
 	var trees : Array = [_growers_tree, _bushes_tree] if _pages.current_tab == 0 else [_drops_tree]
@@ -610,6 +658,114 @@ func _picked_row() -> TreeItem:
 		if tree.get_selected() != null:
 			return tree.get_selected()
 	return null
+
+
+# --- New resource ---
+
+
+func _make_new_dialog() -> void:
+	_new_dialog = ConfirmationDialog.new()
+	_new_dialog.title = "New resource"
+	_new_dialog.ok_button_text = "Make it"
+	var box := VBoxContainer.new()
+	_new_dialog.add_child(box)
+	var name_label := Label.new()
+	name_label.text = "Name"
+	box.add_child(name_label)
+	_new_name = LineEdit.new()
+	_new_name.placeholder_text = "Pine tree"
+	_new_name.tooltip_text = "Its name. The new scene's file is named after it, like pine_tree.tscn, beside the others in %s." % Facts.FOLDER.trim_prefix("res://")
+	_new_name.text_changed.connect(func(_text : String) -> void: _check_new_name())
+	box.add_child(_new_name)
+	_new_check = Label.new()
+	_new_check.tooltip_text = "Make it stays off until the name is free."
+	_new_check.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_new_check)
+	var from_label := Label.new()
+	from_label.text = "Copy everything from"
+	box.add_child(from_label)
+	_new_from = OptionButton.new()
+	_new_from.tooltip_text = "The new one starts as a copy of this one: its picture, numbers, drops, click box and where it grows."
+	_new_from.item_selected.connect(func(_index : int) -> void: _check_new_name())
+	box.add_child(_new_from)
+	_new_in_world = CheckBox.new()
+	_new_in_world.text = "Grow it in the world"
+	_new_in_world.button_pressed = true
+	_new_in_world.tooltip_text = "Add it to the world's list in %s, so new games grow it. The same as ticking In world." % Facts.GRID_SCENE.get_file()
+	box.add_child(_new_in_world)
+	var hint := Label.new()
+	hint.text = "Next you pick its picture, so it does not look like the one it copies."
+	hint.modulate = DIM
+	box.add_child(hint)
+	_new_dialog.confirmed.connect(_make_new_resource)
+	_new_dialog.register_text_enter(_new_name)
+	add_child(_new_dialog)
+
+
+func _ask_new_resource() -> void:
+	_new_from.clear()
+	for g in _growers:
+		_new_from.add_item(g.name)
+		_new_from.set_item_icon(_new_from.item_count - 1, _row_picture(g.texture))
+		_new_from.set_item_metadata(_new_from.item_count - 1, g.path)
+		if g.path == _picked:
+			_new_from.select(_new_from.item_count - 1)
+	_new_name.text = ""
+	_check_new_name()
+	_new_dialog.popup_centered(Vector2i(int(360 * _scale), 0))
+	_new_name.grab_focus()
+
+
+## What is wrong with the typed name, or "" when a resource can be made with it.
+func _new_name_problem() -> String:
+	var typed := _new_name.text.strip_edges()
+	if typed == "" or Files.file_name_for(typed) == ".tscn":
+		return "Type a name."
+	var file := Files.file_name_for(typed)
+	if FileAccess.file_exists(Facts.FOLDER.path_join(file)):
+		return "%s already exists. Pick another name." % file
+	if _new_from.selected < 0:
+		return "Pick one to copy."
+	return ""
+
+
+## Shows under the name box what the typed name makes, or why it cannot, and turns Make it on or off.
+func _check_new_name() -> void:
+	var problem := _new_name_problem()
+	_new_check.text = problem if problem != "" else "Makes %s." % Files.file_name_for(_new_name.text)
+	_new_check.modulate = ERROR_COLOR if problem != "" else DIM
+	_new_dialog.get_ok_button().disabled = problem != ""
+
+
+func _make_new_resource() -> void:
+	if _new_name_problem() != "":
+		return
+	var typed := _new_name.text.strip_edges()
+	var from : String = _new_from.get_selected_metadata()
+	var to := Facts.FOLDER.path_join(Files.file_name_for(typed))
+	var error := Files.copy_scene(from, to)
+	if error != "":
+		_show(error, "")
+		return
+	EditorInterface.get_resource_filesystem().update_file(to)
+	_picked = to
+	var done := "Made %s from %s." % [Facts.name_of(to), _new_from.get_item_text(_new_from.selected)]
+	if _new_in_world.button_pressed:
+		error = Saver.change(Facts.GRID_SCENE, func(grid : Node) -> void: _set_in_world(grid, to, true))
+		if error != "":
+			error = "Made %s, but did not add it to the world: %s" % [Facts.name_of(to), error]
+		done = "Made %s from %s and added it to the world." % [Facts.name_of(to), _new_from.get_item_text(_new_from.selected)]
+	# Undo puts back one file, and this made a new file too, so there is nothing it could undo.
+	Saver.forget()
+	_show(error, done)
+	refresh()
+	var copied := false
+	for g in _growers:
+		if g.path == to:
+			copied = true
+			_picture_dialog.open(g.path, g.name, g.is_bush)
+	if not copied:
+		_show("Made %s, but could not read it back." % to.get_file(), "")
 
 
 # --- Saving ---

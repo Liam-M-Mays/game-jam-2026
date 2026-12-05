@@ -14,6 +14,11 @@ const RULES_PATH := "res://assets/Res/village_rules.tres"
 const BUSH_SCRIPT := "res://assets/Scripts/Resources/bush.gd"
 const HARVESTABLE_SCRIPT := "res://assets/Scripts/Resources/harvestable.gd"
 const DROP_SCRIPT := "res://assets/Scripts/Resources/drop_look.gd"
+## Folders the search for other users of a scene skips: the plugins, the art the game does not load, and tests,
+## because a test is not the game.
+const SKIP_FOLDERS : Array[String] = ["addons", "ART", "tests", "builds"]
+## The kinds of file the search for other users of a scene reads.
+const USER_FILES : Array[String] = ["gd", "tscn", "tres"]
 
 
 ## One tree, rock or bush scene.
@@ -24,6 +29,8 @@ class Grower:
 	var is_bush := false
 	## True when it is in the world's list, so the world grows it.
 	var in_world := false
+	## The game files, other than grid.tscn, that load it, like a script that preloads it.
+	var users : Array[String] = []
 	var hits := 1
 	var seconds_per_hit := 0.6
 	var food_cost := 0
@@ -69,11 +76,13 @@ static func read_all() -> Dictionary:
 	for drop in drops:
 		kinds[drop.path] = drop.kind
 	var world := world_list()
+	var paths := _scenes_in(FOLDER)
+	var users := users_of(paths)
 	var growers : Array[Grower] = []
-	for path in _scenes_in(FOLDER):
+	for path in paths:
 		var root := _open(path)
 		if root != null and _is_or_extends(root.get_script(), HARVESTABLE_SCRIPT):
-			growers.append(_read_grower(path, root, world.has(path), kinds))
+			growers.append(_read_grower(path, root, world.has(path), users[path], kinds))
 		if root != null:
 			root.free()
 	for drop in drops:
@@ -96,6 +105,33 @@ static func world_list() -> Array[String]:
 			paths.append(scene.resource_path)
 	root.free()
 	return paths
+
+
+## For each scene path in [param paths], the game files that load it by its path or its uid, other than the
+## scene itself and grid.tscn. Returns {path: Array[String]}.
+static func users_of(paths : Array[String]) -> Dictionary:
+	var found := {}
+	var keys := {}
+	for path in paths:
+		var none : Array[String] = []
+		found[path] = none
+		var quoted : Array[String] = ['"%s"' % path]
+		var uid := ResourceLoader.get_resource_uid(path)
+		if uid != ResourceUID.INVALID_ID:
+			quoted.append('"%s"' % ResourceUID.id_to_text(uid))
+		keys[path] = quoted
+	for file in _game_files("res://"):
+		if file == GRID_SCENE:
+			continue
+		var text := FileAccess.get_file_as_string(file)
+		for path in paths:
+			if file == path:
+				continue
+			for key in keys[path]:
+				if text.contains(key):
+					found[path].append(file)
+					break
+	return found
 
 
 ## How often, in seconds, the world checks whether to grow something back.
@@ -138,11 +174,12 @@ static func name_of(path : String) -> String:
 	return path.get_file().get_basename().replace("-", "_").capitalize()
 
 
-static func _read_grower(path : String, root : Node, in_world : bool, kinds : Dictionary) -> Grower:
+static func _read_grower(path : String, root : Node, in_world : bool, users : Array[String], kinds : Dictionary) -> Grower:
 	var g := Grower.new()
 	g.path = path
 	g.name = name_of(path)
 	g.in_world = in_world
+	g.users = users
 	g.is_bush = _is_or_extends(root.get_script(), BUSH_SCRIPT)
 	g.texture = root.get("texture")
 	g.hits = root.get("wobbles_to_break")
@@ -172,7 +209,9 @@ static func _read_grower(path : String, root : Node, in_world : bool, kinds : Di
 static func _warn_grower(g : Grower, kinds : Dictionary) -> void:
 	if g.texture == null:
 		g.warnings.append("Has no picture.")
-	if g.count > 0 and not g.in_world:
+	if not g.in_world and g.users.is_empty():
+		g.warnings.append("Nothing uses it: the world does not grow it and no other game file loads it. Tick In world, or delete it.")
+	elif g.count > 0 and not g.in_world:
 		g.warnings.append("Not in the world, so it never grows. Tick In world.")
 	elif g.in_world and g.count < 1:
 		g.warnings.append("In the world, but Count is 0, so it never grows.")
@@ -221,6 +260,18 @@ static func _scenes_in(folder : String) -> Array[String]:
 			paths.append(folder.path_join(file))
 	paths.sort()
 	return paths
+
+
+## Every script, scene and resource file under [param folder], leaving out hidden folders and SKIP_FOLDERS.
+static func _game_files(folder : String) -> Array[String]:
+	var files : Array[String] = []
+	for file in DirAccess.get_files_at(folder):
+		if USER_FILES.has(file.get_extension()):
+			files.append(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		if not sub.begins_with(".") and not SKIP_FOLDERS.has(sub):
+			files.append_array(_game_files(folder.path_join(sub)))
+	return files
 
 
 static func _open(path : String) -> Node:

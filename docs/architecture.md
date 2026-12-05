@@ -353,11 +353,11 @@ The building table (`addons/building_table/`, #33) adds one **Game data** tab to
 
 The third page, **Resources** (`resource_table.gd`, #174), is for the things the world grows and drops. It has three pages of its own:
 
-- **Trees, rocks, bushes**: one row per scene in `assets/Scenes/Resources/`, with its picture. It edits whether the world grows it (the `spawnables` list in `assets/Scenes/Env/grid.tscn`), how many, how often it grows back and whether it clumps, how many hits it takes, its food cost and how many of each drop it leaves. A second small table holds what only bushes have: food per pick, regrow time and lives. The regrow check time at the top is the grid's `respawn_interval`.
+- **Trees, rocks, bushes**: one row per scene in `assets/Scenes/Resources/`, with its picture. It edits whether the world grows it (the `spawnables` list in `assets/Scenes/Env/grid.tscn`), how many, how often it grows back and whether it clumps, how many hits it takes, its food cost and how many of each drop it leaves. A second small table holds what only bushes have: food per pick, regrow time and lives. The regrow check time at the top is the grid's `respawn_interval`. **New resource...** copies a tree, rock or bush scene beside the others, with a new uid and its own root name (`building_files.gd` `copy_scene`, the same as New building), and by default adds it to the `spawnables` list so the world grows it. Then **Change picture...** opens (`picture_dialog.gd`): a tree or rock gets one picture, a whole image or a box of a sheet; a bush gets its `SpriteFrames` cut from a row of equal pictures.
 - **Drops**: one row per scene in `assets/Scenes/Resources/Drops/`, with what leaves it and how far and how long it flies.
 - **Village rules**: the numbers in `assets/Res/village_rules.tres`, the same `VillageRules` resource `Inventory` and `Population` load. Only food can be set to start in stock: wood and stone must lie in the world as drops for builders to carry, so stock of them that is only a number is a warning.
 
-Problems are listed above each table and the name of each row they are about turns orange: something that never grows, a drop count of 0, a drop scene `ResourceDrop.SCENES` does not point to, fly min over fly max, new meeples moving in while food is short. Edits save straight away, the same way as the building tabs: a scene with unsaved changes in the editor is left alone, and an open one is reloaded.
+Problems are listed above each table and the name of each row they are about turns orange: something that never grows, a scene nothing uses (not in the world's list and no game file outside `addons/` and `tests/` loads it by path or uid), a drop count of 0, a drop scene `ResourceDrop.SCENES` does not point to, fly min over fly max, new meeples moving in while food is short. Edits save straight away, the same way as the building tabs: a scene with unsaved changes in the editor is left alone, and an open one is reloaded.
 
 ```mermaid
 flowchart LR
@@ -367,6 +367,8 @@ flowchart LR
     Plugin --> Resources[resource_table.gd<br/>Resources page]
     Resources --> ResourceFacts[resource_facts.gd<br/>trees, rocks, bushes, drops, rules and their warnings]
     Resources --> Saver
+    Resources --> Picture[picture_dialog.gd<br/>Change picture window]
+    Resources --> Files
     ResourceFacts -. reads .-> ResourceScenes[(assets/Scenes/Resources/*.tscn<br/>Drops/*.tscn, grid.tscn)]
     Resources -. saves .-> Rules[(village_rules.tres)]
     Page --> Sheet[sheet_view.gd<br/>the whole sheet, marked]
