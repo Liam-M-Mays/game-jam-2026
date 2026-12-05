@@ -1,8 +1,9 @@
 extends PanelContainer
 class_name DevConsole
-## The dev console, in debug builds only. / opens it, Esc closes it. Each dev tool adds its own commands
-## with `add_command`. Tab completes a command or its first word, Up and Down bring back earlier lines.
-## While it has the keyboard, game keys do nothing (see InputMode.is_typing).
+## The dev console, in debug builds only. / opens it, Esc or its Close button closes it. Each dev tool adds its own
+## commands with `add_command`. Tab completes a command or its first word, Up and Down bring back earlier lines.
+## While it is open it keeps the keyboard, so game keys do nothing (see InputMode.is_typing): a click elsewhere
+## drops the focus, and the console takes it back, unless another text box took it.
 
 ## A command's text starts with this when something went wrong. The console shows it in red.
 const ERROR := "Error: "
@@ -23,6 +24,7 @@ class Command:
 
 @export var output : RichTextLabel
 @export var input : LineEdit
+@export var close_button : Button
 
 var _commands : Dictionary[String, Command] = {}
 var _history : PackedStringArray = []
@@ -33,6 +35,7 @@ func _ready() -> void:
 	hide()
 	input.text_submitted.connect(_on_submitted)
 	input.gui_input.connect(_on_input_key)
+	close_button.pressed.connect(close)
 	add_command("help", "help [command]", "Lists every command, or tells more about one.", _help)
 	add_command("cls", "cls", "Empties this console.", _cls)
 	say("Type help to see every command. Tab completes. Esc closes.", HELP_COLOR)
@@ -53,9 +56,15 @@ func open() -> void:
 	show()
 	input.grab_focus()
 
+## Hides the console and gives the keyboard back to the game.
 func close() -> void:
 	input.release_focus()
 	hide()
+
+func _process(_delta : float) -> void:
+	# Takes the keyboard back after a click elsewhere, so typed words never reach the game as keys.
+	if is_visible_in_tree() and get_viewport().gui_get_focus_owner() == null:
+		input.grab_focus()
 
 ## True while the console is shown.
 func is_open() -> bool:
@@ -171,21 +180,13 @@ func _help(args : PackedStringArray) -> String:
 		return text
 	var names : Array = _commands.keys()
 	names.sort()
-	output.push_table(2)
-	output.set_table_column_expand(0, false)
-	output.set_table_column_expand(1, true)
+	# Each command on its own line, what it does under it, so the eye never has to cross a wide gap.
 	for command_name : String in names:
 		var command := _commands[command_name]
-		output.push_cell()
-		output.push_color(HELP_COLOR)
-		output.add_text(command.usage + "    ")
+		say(command.usage, HELP_COLOR)
+		output.push_indent(1)
+		output.add_text(command.help + "\n")
 		output.pop()
-		output.pop()
-		output.push_cell()
-		output.add_text(command.help)
-		output.pop()
-	output.pop()
-	output.add_text("\n")
 	return "Type help and a command's name to see more about it."
 
 func _cls(_args : PackedStringArray) -> String:

@@ -83,8 +83,9 @@ func _refresh() -> void:
 			else:
 				working.append(meeple)
 	var waiting := JobSystem.waiting_jobs()
-	summary_label.text = "%d meeples: %d builders (%d idle), %d workers\n%d jobs waiting, %d empty worker slots" % [
-			JobSystem.workers.size(), builders, idle, workers, waiting.size(), JobSystem.open_slot_count()]
+	summary_label.text = "%s: %s (%d idle), %s\n%s waiting, %s" % [_count(JobSystem.workers.size(), "meeple"),
+			_count(builders, "builder"), idle, _count(workers, "worker"), _count(waiting.size(), "job"),
+			_count(JobSystem.open_slot_count(), "empty worker slot")]
 	list.clear()
 	var root := list.create_item()
 	_add_waiting(root, waiting)
@@ -154,6 +155,10 @@ func _add_more(group : TreeItem, total : int) -> void:
 		item.set_selectable(0, false)
 
 ## "(10 haul, 4 chop)": how many jobs of each kind, from their class names.
+## "1 meeple" or "3 meeples".
+static func _count(count : int, word : String) -> String:
+	return "%d %s%s" % [count, word, "" if count == 1 else "s"]
+
 static func _kinds_text(jobs : Array[Job]) -> String:
 	var counts : Dictionary[String, int] = {}
 	for job in jobs:

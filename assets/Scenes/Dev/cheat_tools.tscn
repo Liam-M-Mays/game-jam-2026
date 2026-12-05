@@ -77,7 +77,7 @@ text = "Buildings"
 
 [node name="Finish" type="Button" parent="Page"]
 layout_mode = 2
-tooltip_text = "Finishes every building site now, for free. Sites waiting for their land get it cleared, so press again a moment later."
+tooltip_text = "Finishes every building site now, for free. Sites waiting for their land get it cleared and are finished too."
 focus_mode = 0
 text = "Finish all sites"
 
@@ -123,5 +123,5 @@ text = "Set level"
 
 [node name="HallNow" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Now level 1"

@@ -6,7 +6,7 @@ class_name ScenarioList
 signal picked(id : String)
 
 const TITLE_COLOR := Color("ffe08a")
-const ABOUT_SIZE := 16
+const ABOUT_SIZE := 20
 const BUTTON_WIDTH := 240
 const ROW_BUTTON_WIDTH := 76
 

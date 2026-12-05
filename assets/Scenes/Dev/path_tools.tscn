@@ -39,7 +39,7 @@ text = "All routes"
 
 [node name="Legend" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "white: straight   blue: route\norange: road   red dot: holding still"
 autowrap_mode = 3
 
@@ -51,6 +51,6 @@ text = "Add 500 meeples (M)"
 
 [node name="More" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "One meeple's way: the Inspect tab.\nRoute numbers: the Perf tab."
 autowrap_mode = 3

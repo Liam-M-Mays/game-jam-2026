@@ -256,6 +256,12 @@ func mark_land(at_grid : Grid, at_cells : Array[Cell]) -> void:
 		if cell.occupant is Standing:
 			at_grid.wake(cell.occupant).mark_for_clearing()
 
+## Checks its land now, not on its timer: once the cells are clear, building starts. The dev tools use this after
+## clearing the land, also while the game is held still. Does nothing when it is not waiting for its land.
+func check_land() -> void:
+	if is_waiting_for_land():
+		_check_land()
+
 ## Starts building once its cells are clear. Until then it marks what still stands on them, again,
 ## in case a lumberjack or a bush picker let go of it.
 func _check_land() -> void:

@@ -2,12 +2,13 @@
 
 [ext_resource type="Script" path="res://assets/Scripts/Dev/perf_tools.gd" id="1_perf"]
 
-[node name="PerfTools" type="Node2D" node_paths=PackedStringArray("overlay_box", "numbers_label", "bar", "parts_label", "page", "readout")]
+[node name="PerfTools" type="Node2D" node_paths=PackedStringArray("overlay_box", "numbers_label", "bar", "parts_label", "legend_label", "page", "readout")]
 script = ExtResource("1_perf")
 overlay_box = NodePath("Page/Overlay")
 numbers_label = NodePath("Readout/Box/Numbers")
 bar = NodePath("Readout/Box/Bar")
 parts_label = NodePath("Readout/Box/Parts")
+legend_label = NodePath("Page/Parts")
 title = "Perf"
 page = NodePath("Page")
 readout = NodePath("Readout")
@@ -22,11 +23,11 @@ tooltip_text = "Shows the FPS, the counts and where each frame's time goes, at t
 focus_mode = 0
 text = "Perf overlay"
 
-[node name="Parts" type="Label" parent="Page"]
+[node name="Parts" type="RichTextLabel" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "The bar splits a frame into parts:\nMeeples: moving, working and their draw calls.\nRoutes: finding ways around buildings.\nJobs: matching jobs and builders.\nOther scripts: the rest of the game's code.\nDrawing: the renderer's time.\nRest: waiting for the screen, and the engine.\nThe white line is 60 FPS."
-autowrap_mode = 3
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 20
+fit_content = true
 
 [node name="Readout" type="PanelContainer" parent="."]
 offset_right = 40.0

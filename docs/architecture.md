@@ -293,25 +293,26 @@ To see all this in the game, run a debug build, press the ` key (left of 1) and 
 
 ## Dev tools
 
-From `assets/Scripts/Dev/`. Only a debug build has them: `DevMenu` sits under Grid in `grid.tscn`, so both game scenes get it, and an exported game frees it, with every tool, in `_ready`. A hint under the HUD's speed button says which keys open it.
+From `assets/Scripts/Dev/`. Only a debug build has them: `DevMenu` sits under Grid in `grid.tscn`, so both game scenes get it, and an exported game frees it, with every tool, in `_ready`. A hint under the HUD's speed button says which keys open it, in words ("key left of 1"), not as a bare `` ` ``.
 
 - The ` key opens the dev menu, a panel of tabs. Each tab is a tool: a scene whose root extends `DevTool`, listed once in `DevMenu.TOOLS`. `DevMenu` moves the tool's `page` (its controls) into the tabs, and the tool's own node stays under `DevMenu`, so it can draw in Grid's space over the world. To add a tool, make its scene and script and add the scene to `TOOLS`.
-- The / key opens `DevConsole`. Each tool adds its commands in `add_commands`; `help` lists them all. While the console has the keyboard, `InputMode.is_typing()` is true, and the game keys that a text box cannot stop (the build menu's number keys, the camera's WASD and QE) do nothing.
+- The / key opens `DevConsole`, at the bottom left, clear of the Build button. Esc or its Close button closes it. Each tool adds its commands in `add_commands`; `help` lists them all. While the console is open it keeps the keyboard (a click elsewhere drops it, and the console takes it back), so `InputMode.is_typing()` is true, and the game keys that a text box cannot stop (the build menu's number keys, the camera's WASD and QE) do nothing.
+- What a tool did goes through `DevMenu.say`: a line in the console, and while the console is closed, the status line at the bottom for a few seconds, in red for an error.
 - Mouse clicks over the world reach `DevMenu._input` before the game. It hands them to the tool that holds the mouse (`take_mouse`), or else to each tool's `world_input`. A tool that takes a click marks it handled, so no building is placed or picked and no tree is clicked. Esc or a right click lets go of the mouse.
 - The tools use the game's own functions, so counts, caps, the HUD and saves stay right. Time sets `GameState.set_dev_speed` (0 holds the game still; the F key and the HUD's button go back to the player's speeds). Cheats use `Inventory.add`, `Storage.add_stock`, `Grid.add_drop`, `Building.finish_now`, `TownHall.upgrade` and `BuildMenu.unlock_all`. Spawn uses `Grid.spawn_meeple`, `Grid.restore_standing` and `Grid.add_drop`, and its clear brush `Harvestable.remove_now`, `ResourceDrop.consume` and `Meeple.die`.
 - A tool can have a `readout`, a panel that stays on screen while the menu is closed. `DevMenu` moves every readout into one column at the top left, under the HUD, so they never cover each other. The line that says what a click does now sits at the bottom, above the Build button.
 - Jobs reads `JobSystem.waiting_jobs()`, `JobSystem.workers` and each building's `workers`, and words each job with `Job.describe()`. A click on a row moves the camera there (`DevMenu.look_at_spot`) and hands a meeple or building to Inspect (`DevMenu.find_tool`).
 - Inspect picks a meeple by its body, or a building by its picture or its cells, and reads `Building.missing()`, `next_stage_needs()`, `construction_state()`, `incoming()`, the pile, silo, farm and barn numbers, and the workers' jobs.
-- Perf splits a frame's time into parts: `Grid.meeple_usec` (meeples), `Grid.path_usec` (routes), `JobSystem.match_usec` (job matching), the rest of `_process` (from the tree's `process_frame` signal to Perf's own `_process`, which runs last), the renderer's measured CPU time, and what is left. Grid and JobSystem measure only in debug builds.
-- Saves keeps three slots in `user://dev_slot_N.dat` through `SaveGame.save_copy`, `load_copy` and `read_copy`, the same gather and restore as the real save, so a slot keeps everything the save keeps. Loading a slot opens the level it was saved in. Delete asks once more before it calls `SaveGame.delete_save`.
-- Scenarios opens ready-made test worlds: a Town Hall level 1 to 5 village, 500 to 10,000 meeples, every building, a rich start, food over the cap (#157), too few homes (#158), and two on the giant. `DevScenarios` (`dev_scenarios.gd`) lists them as data; `ScenarioList` makes their buttons, for this tab and for the main menu's Dev scenarios button (`ScenarioPicker`, debug builds only). `DevScenarios.open` starts a new game in the scenario's level and keeps the scenario's id in a static variable; when that world is made, `ScenarioTools` builds it with the game's own functions: `TownHall.restore_level`, `Grid.place` and `Building.complete` as a save does, `Storage.add_stock`, `Inventory.add`, `CheatTools.give` and `Grid.spawn_meeple`. Code, not save files, so a scenario keeps working when the save changes shape. `SaveGame.open_scenario_next` marks the world: it is never saved over the real save, its game over deletes nothing, and the opening tutorial is skipped. Opening a scenario from a normal game saves that game first.
-- The command line opens a scenario at once: `-- --scenario=hall3`. With `--soak-minutes=3` it prints a line every 30 seconds and quits after that long, for the local soak script (see [ci.md](ci.md#soak-test-local-only)).
+- Perf splits a frame's time into parts: `Grid.meeple_usec` (meeples), `Grid.path_usec` (routes), `JobSystem.match_usec` (job matching), the rest of `_process` (from the tree's `process_frame` signal to Perf's own `_process`, which runs last), the renderer's measured CPU time, and what is left. The GL Compatibility renderer the game uses does not measure the renderer's time, so there the overlay shows "Drawing and rest" as one part. Grid and JobSystem measure only in debug builds.
+- Saves keeps three slots in `user://dev_slot_N.dat` through `SaveGame.save_copy`, `load_copy` and `read_copy`, the same gather and restore as the real save, so a slot keeps everything the save keeps. Loading a slot saves the normal game you are in first, then opens the level the slot was saved in as a test world, like a scenario: `load_copy` calls `SaveGame.open_scenario_next`, so it is never saved over the real save. Delete asks once more before it calls `SaveGame.delete_save`.
+- Scenarios opens ready-made test worlds: a Town Hall level 1 to 5 village, 500 to 10,000 meeples, every building, a rich start, food over the cap (#157), too few homes (#158), and two on the giant. `DevScenarios` (`dev_scenarios.gd`) lists them as data; `ScenarioList` makes their buttons, for this tab and for the main menu's Dev scenarios button (`ScenarioPicker`, debug builds only). `DevScenarios.open` starts a new game in the scenario's level and keeps the scenario's id in a static variable; when that world is made, `ScenarioTools` builds it with the game's own functions: `TownHall.restore_level`, `Grid.place` and `Building.complete` as a save does, `Storage.add_stock`, `Inventory.add`, `CheatTools.give` and `Grid.spawn_meeple`. Code, not save files, so a scenario keeps working when the save changes shape. `SaveGame.open_scenario_next` marks the world: it is never saved over the real save, its game over deletes nothing, and the opening tutorial is skipped. Opening a scenario from a normal game saves that game first. After a test world's game over, Retry (`DevScenarios.retry`) builds the same scenario again, or a blank test world for one loaded from a slot, so it stays unsaved.
+- The command line opens a scenario at once: `-- --scenario=hall3`, on the first visit to the main menu only (`DevScenarios.take_command_line_scenario`). With `--soak-minutes=3` it prints a line every 30 seconds and quits after that long, for the local soak script (see [ci.md](ci.md#soak-test-local-only)).
 
 ```mermaid
 flowchart LR
     grid["Grid (grid.gd)"]
-    menu["DevMenu (dev_menu.tscn): ` key, tabs, hint, status line"]
-    console["DevConsole: / key, help, Tab, history"]
+    menu["DevMenu (dev_menu.tscn): ` key, tabs, hint, status line, say()"]
+    console["DevConsole: / key, Esc or Close, help, Tab, history"]
     paths["Paths (path_tools.tscn): walk map, routes, add 500 meeples"]
     time["Time (time_tools.tscn): hold still, step, x1 to x16"]
     cheats["Cheats (cheat_tools.tscn): resources, finish sites, instant build, unlock, Town Hall level"]
@@ -321,7 +322,7 @@ flowchart LR
     perf["Perf (perf_tools.tscn): FPS, counts, frame time by part, readout"]
     saves["Saves (save_tools.tscn): 3 slots, delete the real save"]
     scenarios["Scenarios (scenario_tools.tscn): builds the scenario a new world was opened for"]
-    scenarioData["DevScenarios: the list, open(id), command line"]
+    scenarioData["DevScenarios: the list, open(id), retry(), command line"]
     picker["Main menu: Dev scenarios button, ScenarioPicker"]
     readouts["Readouts column, top left"]
     game["GameState, Inventory, Storage, Building, TownHall, BuildMenu"]
@@ -359,7 +360,7 @@ flowchart LR
     inspect --> game
     perf --> grid
     perf --> jobSystem
-    saves --> saveGame
+    saves -- "a slot loads as a test world, not saved" --> saveGame
     scenarios --> scenarioData
     picker --> scenarioData
     scenarioData -- "new world, not saved" --> saveGame
@@ -425,7 +426,7 @@ stateDiagram-v2
     Playing --> GameOver: all meeples died
     GameOver --> Playing: Retry reloads the scene
     Ground --> GameOver: all meeples died
-    GameOver --> Ground: Retry reloads the scene
+    GameOver --> Ground: Retry reloads the scene, or rebuilds a dev scenario
     GameOver --> MainMenu: Menu button
     MainMenu --> [*]: Quit
     Paused --> [*]: Quit
@@ -658,6 +659,7 @@ classDiagram
         +land_not_cleared(cell)
         +cancel_waiting(say)
         +finish_now(): bool, for the dev tools
+        +check_land(): for the dev tools
         +incoming(): Dictionary[String, int]
     }
     class BuildFrame {

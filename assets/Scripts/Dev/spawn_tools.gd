@@ -227,7 +227,8 @@ func _spawn_command(args : PackedStringArray) -> String:
 	thing_list.select(index)
 	amount_box.value = count
 	_set_mode(Mode.PLACE)
-	return "Now left click the ground to place %s. Esc or right click stops." % _how_many(THINGS[index], count)
+	var text := "Now left click the ground to place %s. Esc or right click stops." % _how_many(THINGS[index], int(amount_box.value))
+	return text + _capped_text(count, amount_box)
 
 func _clear_command(args : PackedStringArray) -> String:
 	if not args.is_empty():
@@ -236,7 +237,16 @@ func _clear_command(args : PackedStringArray) -> String:
 		radius_box.value = args[0].to_int()
 	meeples_box.button_pressed = args.size() > 1 and args[1].to_lower() == "meeples"
 	_set_mode(Mode.CLEAR)
-	return "Now left click or drag on the ground to clear. Esc or right click stops."
+	var text := "Now left click or drag on the ground to clear, %d cells wide. Esc or right click stops." % int(radius_box.value)
+	if not args.is_empty():
+		text += _capped_text(args[0].to_int(), radius_box)
+	return text
+
+## " (500 is the most at once.)" when `wanted` was over `box`'s top value, so the box holds less. Empty otherwise.
+static func _capped_text(wanted : int, box : SpinBox) -> String:
+	if wanted <= box.max_value:
+		return ""
+	return " (%d is the most at once.)" % int(box.max_value)
 
 func _stop_command(_args : PackedStringArray) -> String:
 	_set_mode(Mode.OFF)

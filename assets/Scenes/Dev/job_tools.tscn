@@ -28,6 +28,6 @@ hide_root = true
 
 [node name="Hint" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Click a row to look at it. The list holds still while the mouse is over it."
 autowrap_mode = 3

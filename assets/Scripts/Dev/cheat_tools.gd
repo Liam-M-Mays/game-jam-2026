@@ -100,14 +100,14 @@ func fill_food() -> String:
 	Inventory.add("food", added)
 	return "Added %d food. The food store is full at %d." % [added, Inventory.food_cap()]
 
-## Finishes every building site at once and clears the land of the ones waiting for it. Returns what it did.
+## Finishes every building site at once, also the ones waiting for their land, which it clears. Returns what it did.
 func finish_sites() -> String:
 	var counts := _finish_all()
 	if counts.x == 0 and counts.y == 0:
 		return "No building sites to finish."
 	var text := "Finished %d %s." % [counts.x, "site" if counts.x == 1 else "sites"]
 	if counts.y > 0:
-		text += " Cleared the land of %d more: they start in a moment, so press Finish again." % counts.y
+		text += " %d could not start on their land." % counts.y
 	return text
 
 ## Sets the Town Hall's level, up through its own upgrades so the HUD and the build menu hear of it. Returns what it did.
@@ -133,8 +133,8 @@ func _show_hall_level() -> void:
 		level_box.max_value = hall.max_level()
 		level_box.set_value_no_signal(hall.level())
 
-## Finishes the sites under construction and clears the land of the sites waiting for it.
-## Returns how many were finished (x) and how many had their land cleared (y).
+## Finishes the sites under construction, and the sites waiting for their land once it is cleared.
+## Returns how many were finished (x) and how many still could not start (y).
 func _finish_all() -> Vector2i:
 	var counts := Vector2i.ZERO
 	for node in get_tree().get_nodes_in_group(Building.CONSTRUCTION_GROUP):
@@ -147,7 +147,12 @@ func _finish_all() -> Vector2i:
 		for cell in waiting.cells:
 			if cell.occupant is Standing:
 				grid.wake(cell.occupant as Standing).remove_now()
-		counts.y += 1
+		# Now, not on its land timer, which does not run while the Time tab holds the game still.
+		waiting.check_land()
+		if waiting.finish_now():
+			counts.x += 1
+		else:
+			counts.y += 1
 	return counts
 
 func _set_unlocked(on : bool) -> void:

@@ -10,7 +10,8 @@ class_name PerfTools
 ## - Jobs: JobSystem matching jobs and meeples (JobSystem.match_usec).
 ## - Other scripts: the rest of every _process. It runs from the tree's process_frame signal to this tool's own
 ##   _process, which runs last (see _ready).
-## - Drawing: the renderer's time on the CPU (RenderingServer's measured render time).
+## - Drawing: the renderer's time on the CPU (RenderingServer's measured render time). The GL Compatibility
+##   renderer, which this game uses, does not measure it, so there Drawing is left out and counts in Rest.
 ## - Rest: what is left of the frame: waiting for the screen, physics and the engine's own work.
 ## Meeples and Jobs are measured in debug builds only, as the dev tools are.
 
@@ -19,20 +20,24 @@ const UPDATE_SECONDS := 0.5
 const BAR_MS := 33.3
 const SIXTY_FPS_MS := 1000.0 / 60.0
 
-## The parts of a frame, in the order the bar shows them: a name and a colour.
+## The parts of a frame, in the order the bar shows them: a name, a colour, and what it is, for the tab.
 const PARTS : Array[Array] = [
-	["Meeples", Color("7fd46b")],
-	["Routes", Color("5cc8ff")],
-	["Jobs", Color("ffb347")],
-	["Other scripts", Color("c99bff")],
-	["Drawing", Color("ff7b8a")],
-	["Rest", Color(1, 1, 1, 0.25)],
+	["Meeples", Color("7fd46b"), "moving, working, drawing"],
+	["Routes", Color("5cc8ff"), "finding ways"],
+	["Jobs", Color("ffb347"), "matching jobs"],
+	["Other scripts", Color("c99bff"), "the rest of the code"],
+	["Drawing", Color("ff7b8a"), "the renderer"],
+	["Rest", Color(1, 1, 1, 0.25), "the screen, the engine"],
 ]
+const DRAWING := 4
+const REST := 5
 
 @export var overlay_box : CheckBox
 @export var numbers_label : Label
 @export var bar : Control
 @export var parts_label : RichTextLabel
+## On the tab: what each part of the bar is, in its colour.
+@export var legend_label : RichTextLabel
 
 ## Per frame since the last update: how many frames, and the time of each part summed, in microseconds.
 var _frames := 0
@@ -49,6 +54,8 @@ var _start_found := 0
 ## The last numbers worked out: frame milliseconds and each part's milliseconds, in PARTS order.
 var _frame_ms := 0.0
 var _part_ms : Array[float] = []
+## False on the GL Compatibility renderer, which does not measure the renderer's time.
+var _drawing_measured := RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
 func _ready() -> void:
 	# Last of every node's _process, so the time from process_frame to here is all of them.
@@ -57,6 +64,7 @@ func _ready() -> void:
 	readout.hide()
 	overlay_box.toggled.connect(_set_overlay)
 	bar.draw.connect(_draw_bar)
+	_fill_legend()
 
 func _exit_tree() -> void:
 	_measure_drawing(false)
@@ -124,15 +132,48 @@ func _update(now : int) -> void:
 	])
 	numbers_label.text = "\n".join(lines)
 	parts_label.clear()
-	for i in range(PARTS.size()):
-		parts_label.push_color(PARTS[i][1] if i < PARTS.size() - 1 else Color.WHITE)
-		parts_label.add_text("%s %.1f ms" % [PARTS[i][0], _part_ms[i]])
+	var shown := 0
+	for i in _shown_parts():
+		if shown > 0:
+			# Two parts a line.
+			parts_label.add_text("\n" if shown % 2 == 0 else "     ")
+		parts_label.push_color(_part_color(i))
+		parts_label.add_text("%s %.1f ms" % [_part_name(i), _part_ms[i]])
 		parts_label.pop()
-		# Two parts a line.
-		if i < PARTS.size() - 1:
-			parts_label.add_text("\n" if i % 2 == 1 else "     ")
+		shown += 1
 	bar.queue_redraw()
 	_start_window()
+
+## The parts the overlay names, in PARTS order: all but Drawing where it is not measured.
+func _shown_parts() -> Array[int]:
+	var parts : Array[int] = []
+	for i in range(PARTS.size()):
+		if i != DRAWING or _drawing_measured:
+			parts.append(i)
+	return parts
+
+## A part's name. Rest holds the drawing too where that is not measured.
+func _part_name(i : int) -> String:
+	if i == REST and not _drawing_measured:
+		return "Drawing and rest"
+	return PARTS[i][0]
+
+## A part's colour for text: Rest's grey on the bar is too faint to read, so its text is white.
+func _part_color(i : int) -> Color:
+	return Color.WHITE if i == REST else PARTS[i][1]
+
+## Writes what each part of the bar is on the tab, one line each, in its colour.
+func _fill_legend() -> void:
+	legend_label.clear()
+	legend_label.add_text("The bar splits a frame into parts:\n")
+	for i in _shown_parts():
+		legend_label.push_color(_part_color(i))
+		var about : String = PARTS[i][2]
+		if i == REST and not _drawing_measured:
+			about = "the renderer, the screen, the engine"
+		legend_label.add_text("%s: %s\n" % [_part_name(i), about])
+		legend_label.pop()
+	legend_label.add_text("The white line is 60 FPS.")
 
 ## " (+3 dead)" while dead meeples still lie on the ground.
 func _dying_text(alive : int) -> String:

@@ -44,7 +44,7 @@ text = "Clear"
 
 [node name="Hint" type="Label" parent="Page"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "The details show at the top left and stay while this menu is closed. The Jobs tab picks here too."
 autowrap_mode = 3
 

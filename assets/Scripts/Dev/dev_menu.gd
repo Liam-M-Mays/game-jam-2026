@@ -3,8 +3,11 @@ class_name DevMenu
 ## The dev menu, in debug builds only. An exported game frees it at once, with every tool in it.
 ##
 ## The ` key (left of 1) opens the menu, a panel of tabs: one tab per tool in TOOLS. / opens the dev console,
-## where every tool adds its commands. A hint at the bottom left says so, so nobody has to remember the keys.
+## where every tool adds its commands. A hint at the top right says so, so nobody has to remember the keys.
 ## The menus hide while the game is paused, so they never cover the pause menu.
+##
+## What a tool did goes into the console. While the console is closed, it also shows for a few seconds in the
+## status line at the bottom, in red for an error, so no press looks like it did nothing.
 ##
 ## Mouse clicks over the world go to the tools first, in `_input`, before the game sees them. A tool that keeps
 ## a click from the game (see DevTool.world_input) stops it there: no building is placed or picked, no tree clicked.
@@ -26,6 +29,9 @@ const TOOLS : Array[PackedScene] = [
 ## The key left of 1: ` on most keyboards, § on a European Mac. Not F3: on a Mac that key shows Mission Control.
 const MENU_KEYS : Array[Key] = [KEY_QUOTELEFT, KEY_SECTION]
 const CONSOLE_KEY := KEY_SLASH
+## How long what a tool did stays in the status line, in seconds of real time.
+const SAY_SECONDS := 5.0
+const STATUS_COLOR := Color("ffe08a")
 
 ## Everything the menu shows. Hidden while the game is paused.
 @export var ui : CanvasLayer
@@ -45,6 +51,10 @@ var tools : Array[DevTool] = []
 ## The tool that holds the mouse: its clicks go to it first. Esc or a right click lets go.
 var _mouse_tool : DevTool = null
 var _eat_right_release := false
+## What a click in the world does now, for the status line, and what a tool just did with when it goes, in msec.
+var _tool_status := ""
+var _said := ""
+var _said_until := 0
 
 func _ready() -> void:
 	if not OS.is_debug_build():
@@ -61,7 +71,7 @@ func _ready() -> void:
 	close_button.pressed.connect(panel.hide)
 	for scene in TOOLS:
 		_add_tool(scene.instantiate() as DevTool)
-	console.add_command("menu", "menu [on/off]", "Opens or closes the dev menu. The ` key does too.", _menu_command)
+	console.add_command("menu", "menu [on/off]", "Opens or closes the dev menu. The key left of 1 does too.", _menu_command)
 	for tool in tools:
 		tool.add_commands(console)
 
@@ -81,6 +91,9 @@ func _add_tool(tool : DevTool) -> void:
 func _process(_delta : float) -> void:
 	# The dev menu runs while the game is paused only to hide its menus then.
 	ui.visible = not get_tree().paused
+	if _said_until != 0 and Time.get_ticks_msec() >= _said_until:
+		_said_until = 0
+		_show_status()
 
 ## Opens the console and gives it the keyboard.
 func open_console() -> void:
@@ -120,15 +133,38 @@ func release_mouse(tool : DevTool) -> void:
 
 ## Shows `text` at the bottom of the screen, or hides the line when it is empty.
 func set_status(text : String) -> void:
-	status_label.text = text
-	status_box.visible = not text.is_empty()
+	_tool_status = text
+	_show_status()
 
-## Adds a line to the console's text, so what a tool did can be read back.
+## Tells what a tool did: a line in the console, to read back later, and while the console is closed, the status
+## line for a few seconds. Text that starts with DevConsole.ERROR shows in red.
 func say(text : String) -> void:
-	console.say(text)
+	if text.is_empty():
+		return
+	var error := text.begins_with(DevConsole.ERROR)
+	console.say(text, DevConsole.ERROR_COLOR if error else Color.WHITE)
+	if console.is_open():
+		return
+	_said = text
+	_said_until = Time.get_ticks_msec() + roundi(SAY_SECONDS * 1000.0)
+	_show_status()
+
+## The status line shows what a tool just did, for a few seconds, then again what a click in the world does.
+func _show_status() -> void:
+	var saying := _said_until != 0
+	var text := _said if saying else _tool_status
+	status_label.text = text
+	var error := saying and text.begins_with(DevConsole.ERROR)
+	status_label.add_theme_color_override("font_color", DevConsole.ERROR_COLOR if error else STATUS_COLOR)
+	status_box.visible = not text.is_empty()
 
 func _input(event : InputEvent) -> void:
 	if get_tree().paused:
+		return
+	# Esc closes the console, also when a click left its line without the keyboard.
+	if console.is_open() and event.is_action_pressed("ui_cancel"):
+		console.close()
+		get_viewport().set_input_as_handled()
 		return
 	if _mouse_tool != null and event.is_action_pressed("ui_cancel"):
 		_let_go()

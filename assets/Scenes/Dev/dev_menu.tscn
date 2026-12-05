@@ -59,7 +59,7 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -556.0
+offset_left = -856.0
 offset_top = 100.0
 offset_right = -24.0
 offset_bottom = 130.0
@@ -68,7 +68,7 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 20
-text = "Dev build:   ` dev menu    / console"
+text = "Dev build:   key left of 1 = dev menu    / = console"
 horizontal_alignment = 2
 
 [node name="Readouts" type="VBoxContainer" parent="UI/Root"]
@@ -111,9 +111,9 @@ text = "Console (/)"
 
 [node name="Close" type="Button" parent="UI/Root/Panel/Box/Top"]
 layout_mode = 2
-tooltip_text = "Closes the dev menu. The ` key, left of 1, opens and closes it. What you turned on stays on."
+tooltip_text = "Closes the dev menu. The key left of 1 (` or §) opens and closes it. What you turned on stays on."
 focus_mode = 0
-text = "Close (`)"
+text = "Close (key left of 1)"
 
 [node name="Tabs" type="TabContainer" parent="UI/Root/Panel/Box"]
 layout_mode = 2
@@ -141,22 +141,38 @@ text = "Left click the ground."
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Console" type="PanelContainer" parent="UI/Root" node_paths=PackedStringArray("output", "input")]
+[node name="Console" type="PanelContainer" parent="UI/Root" node_paths=PackedStringArray("output", "input", "close_button")]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -520.0
-offset_right = 1316.0
+offset_top = -496.0
+offset_right = 616.0
 offset_bottom = -16.0
 grow_vertical = 0
 script = ExtResource("2_console")
 output = NodePath("Box/Output")
 input = NodePath("Box/Input")
+close_button = NodePath("Box/Top/Close")
 
 [node name="Box" type="VBoxContainer" parent="UI/Root/Console"]
 layout_mode = 2
+
+[node name="Top" type="HBoxContainer" parent="UI/Root/Console/Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Root/Console/Box/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Dev console"
+
+[node name="Close" type="Button" parent="UI/Root/Console/Box/Top"]
+layout_mode = 2
+tooltip_text = "Closes the console. Esc does too. / opens it again."
+focus_mode = 0
+text = "Close (Esc)"
 
 [node name="Output" type="RichTextLabel" parent="UI/Root/Console/Box"]
 layout_mode = 2
