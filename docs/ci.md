@@ -28,7 +28,7 @@ Runs the real engine, with no window, in five steps:
 2. **Second import.** This pass has to be clean.
 3. **Load everything.** Every script, scene, resource and shader is loaded, and every scene is instantiated. A script that does not compile or a scene with a missing piece fails here.
 4. **Boot the entry scenes.** The scenes listed in `.github/ci/entry-scenes.txt` run for a few seconds: the main menu, the giant (`game.tscn`) and the ground world (`ground.tscn`). Any script error fails the check.
-5. **Run the tests.** `assets/Scripts/Dev/test_runner/run_tests.tscn` runs every `test_*.gd` file under `assets/`. Each one must extend `GameTest` and have at least one `test_` method, or the check fails. A failing test fails the check too. See [Tests](#tests) below.
+5. **Run the tests.** `assets/Scripts/Dev/test_runner/run_tests.tscn` runs every `test_*.gd` file under `assets/` or `addons/`. Each one must extend `GameTest` and have at least one `test_` method, or the check fails. A failing test fails the check too. See [Tests](#tests) below.
 
 The step numbers match the `1/5` to `5/5` lines in the CI log.
 
