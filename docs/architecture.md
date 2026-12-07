@@ -19,8 +19,10 @@ This file is the source of truth. Older copies of the diagrams exist as Figma bo
 - [From click to finished building](#from-click-to-finished-building)
 - [Meeple job lifecycle](#meeple-job-lifecycle)
 - [How meeples find their way](#how-meeples-find-their-way)
+- [Dev tools](#dev-tools)
 - [Building construction lifecycle](#building-construction-lifecycle)
 - [Game flow between screens](#game-flow-between-screens)
+- [Editor tools](#editor-tools)
 - [Class diagrams](#class-diagrams)
 
 ## The three layers
@@ -151,6 +153,7 @@ flowchart TD
     cells["2,091 cells: plain data, no node"]
     roadLayer["RoadLayer: draws the roads in one node, under the lit cells, each in its kind's art (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
+    devMenu["DevMenu: dev menu, console and tools, debug builds only (dev_menu.tscn)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
     objects["Buildings, and the trees, rocks and bushes that are hovered, hit, chosen or growing"]
     meeples["Meeples: plain data, one canvas item each, no node"]
@@ -175,6 +178,7 @@ flowchart TD
     grid --> cells
     grid --> roadLayer
     grid --> cellLayer
+    grid --> devMenu
     grid --> rows
     grid --> objects
     grid --> meeples
@@ -286,6 +290,85 @@ A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a 
 
 When `Grid.place` puts down a walk area, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the walk area, so placing a building among thousands of meeples stays cheap.
 
+To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has two views: the walk map (`walk_map.gdshader` tints the fine cells, red on a walk area, brown on a road of any kind, dark off the world) and every meeple's way ahead (`Meeple.add_way_lines`). M adds 500 meeples at the Town Hall. The Inspect tab shows one clicked meeple's way and state (`Meeple.way_state`), and the Perf tab the route numbers from `Grid.paths_found` and `Grid.path_usec`.
+
+## Dev tools
+
+From `assets/Scripts/Dev/`. Only a debug build has them: `DevMenu` sits under Grid in `grid.tscn`, so both game scenes get it, and an exported game frees it, with every tool, in `_ready`. A hint under the HUD's speed button says which keys open it, in words ("key left of 1"), not as a bare `` ` ``.
+
+- The ` key opens the dev menu, a panel of tabs. Each tab is a tool: a scene whose root extends `DevTool`, listed once in `DevMenu.TOOLS`. `DevMenu` moves the tool's `page` (its controls) into the tabs, and the tool's own node stays under `DevMenu`, so it can draw in Grid's space over the world. To add a tool, make its scene and script and add the scene to `TOOLS`.
+- The / key opens `DevConsole`, at the bottom left, clear of the Build button. Esc or its Close button closes it. Each tool adds its commands in `add_commands`; `help` lists them all. While the console is open it keeps the keyboard (a click elsewhere drops it, and the console takes it back), so `InputMode.is_typing()` is true, and the game keys that a text box cannot stop (the build menu's number keys, the camera's WASD and QE) do nothing.
+- What a tool did goes through `DevMenu.say`: a line in the console, and while the console is closed, the status line at the bottom for a few seconds, in red for an error.
+- Mouse clicks over the world reach `DevMenu._input` before the game. It hands them to the tool that holds the mouse (`take_mouse`), or else to each tool's `world_input`. A tool that takes a click marks it handled, so no building is placed or picked and no tree is clicked. Esc or a right click lets go of the mouse.
+- The tools use the game's own functions, so counts, caps, the HUD and saves stay right. Time sets `GameState.set_dev_speed` (0 holds the game still; the F key and the HUD's button go back to the player's speeds). Cheats use `Inventory.add`, `Storage.add_stock`, `Grid.add_drop`, `Building.finish_now`, `TownHall.upgrade` and `BuildMenu.unlock_all`. Spawn uses `Grid.spawn_meeple`, `Grid.restore_standing` and `Grid.add_drop`, and its clear brush `Harvestable.remove_now`, `ResourceDrop.consume` and `Meeple.die`.
+- A tool can have a `readout`, a panel that stays on screen while the menu is closed. `DevMenu` moves every readout into one column at the top left, under the HUD, so they never cover each other. The line that says what a click does now sits at the bottom, above the Build button.
+- Jobs reads `JobSystem.waiting_jobs()`, `JobSystem.workers` and each building's `workers`, and words each job with `Job.describe()`. A click on a row moves the camera there (`DevMenu.look_at_spot`) and hands a meeple or building to Inspect (`DevMenu.find_tool`).
+- Inspect picks a meeple by its body, or a building by its picture or its cells, and reads `Building.missing()`, `next_stage_needs()`, `construction_state()`, `incoming()`, the pile, silo, farm and barn numbers, and the workers' jobs.
+- Perf splits a frame's time into parts: `Grid.meeple_usec` (meeples), `Grid.path_usec` (routes), `JobSystem.match_usec` (job matching), the rest of `_process` (from the tree's `process_frame` signal to Perf's own `_process`, which runs last), the renderer's measured CPU time, and what is left. The GL Compatibility renderer the game uses does not measure the renderer's time, so there the overlay shows "Drawing and rest" as one part. Grid and JobSystem measure only in debug builds.
+- Saves keeps three slots in `user://dev_slot_N.dat` through `SaveGame.save_copy`, `load_copy` and `read_copy`, the same gather and restore as the real save, so a slot keeps everything the save keeps. Loading a slot saves the normal game you are in first, then opens the level the slot was saved in as a test world, like a scenario: `load_copy` calls `SaveGame.open_scenario_next`, so it is never saved over the real save. Delete asks once more before it calls `SaveGame.delete_save`.
+- Scenarios opens ready-made test worlds: a Town Hall level 1 to 5 village, 500 to 10,000 meeples, every building, a rich start, food over the cap (#157), too few homes (#158), and two on the giant. `DevScenarios` (`dev_scenarios.gd`) lists them as data; `ScenarioList` makes their buttons, for this tab and for the main menu's Dev scenarios button (`ScenarioPicker`, debug builds only). `DevScenarios.open` starts a new game in the scenario's level and keeps the scenario's id in a static variable; when that world is made, `ScenarioTools` builds it with the game's own functions: `TownHall.restore_level`, `Grid.place` and `Building.complete` as a save does, `Storage.add_stock`, `Inventory.add`, `CheatTools.give` and `Grid.spawn_meeple`. Code, not save files, so a scenario keeps working when the save changes shape. `SaveGame.open_scenario_next` marks the world: it is never saved over the real save, its game over deletes nothing, and the opening tutorial is skipped. Opening a scenario from a normal game saves that game first. After a test world's game over, Retry (`DevScenarios.retry`) builds the same scenario again, or a blank test world for one loaded from a slot, so it stays unsaved.
+- The command line opens a scenario at once: `-- --scenario=hall3`, on the first visit to the main menu only (`DevScenarios.take_command_line_scenario`). With `--soak-minutes=3` it prints a line every 30 seconds and quits after that long, for the local soak script (see [ci.md](ci.md#soak-test-local-only)).
+
+```mermaid
+flowchart LR
+    grid["Grid (grid.gd)"]
+    menu["DevMenu (dev_menu.tscn): ` key, tabs, hint, status line, say()"]
+    console["DevConsole: / key, Esc or Close, help, Tab, history"]
+    paths["Paths (path_tools.tscn): walk map, routes, add 500 meeples"]
+    time["Time (time_tools.tscn): hold still, step, x1 to x16"]
+    cheats["Cheats (cheat_tools.tscn): resources, finish sites, instant build, unlock, Town Hall level"]
+    spawn["Spawn (spawn_tools.tscn): place with the mouse, clear brush"]
+    jobs["Jobs (job_tools.tscn): waiting jobs, builders, idle, workers"]
+    inspect["Inspect (inspect_tools.tscn): one building or meeple, readout"]
+    perf["Perf (perf_tools.tscn): FPS, counts, frame time by part, readout"]
+    saves["Saves (save_tools.tscn): 3 slots, delete the real save"]
+    scenarios["Scenarios (scenario_tools.tscn): builds the scenario a new world was opened for"]
+    scenarioData["DevScenarios: the list, open(id), retry(), command line"]
+    picker["Main menu: Dev scenarios button, ScenarioPicker"]
+    readouts["Readouts column, top left"]
+    game["GameState, Inventory, Storage, Building, TownHall, BuildMenu"]
+    jobSystem["JobSystem"]
+    saveGame["SaveGame: save_copy, load_copy, read_copy"]
+
+    grid --> menu
+    menu --> console
+    menu --> readouts
+    menu --> paths
+    menu --> time
+    menu --> cheats
+    menu --> spawn
+    menu --> jobs
+    menu --> inspect
+    menu --> perf
+    menu --> saves
+    menu --> scenarios
+    paths -. commands .-> console
+    time -. commands .-> console
+    cheats -. commands .-> console
+    spawn -. commands .-> console
+    jobs -. commands .-> console
+    inspect -. commands .-> console
+    perf -. commands .-> console
+    saves -. commands .-> console
+    scenarios -. commands .-> console
+    inspect -. readout .-> readouts
+    perf -. readout .-> readouts
+    jobs -- "a clicked row" --> inspect
+    time --> game
+    cheats --> game
+    spawn --> grid
+    jobs --> jobSystem
+    inspect --> game
+    perf --> grid
+    perf --> jobSystem
+    saves -- "a slot loads as a test world, not saved" --> saveGame
+    scenarios --> scenarioData
+    picker --> scenarioData
+    scenarioData -- "new world, not saved" --> saveGame
+    scenarios --> game
+    scenarios --> grid
+```
+
 ## Building construction lifecycle
 
 These states have no names in code. They come from four flags, the land timer and two groups in `building.gd`.
@@ -332,6 +415,7 @@ stateDiagram-v2
     MainMenu --> Playing: Start calls new_game
     MainMenu --> Ground: Ground world button calls new_game
     MainMenu --> Playing: Continue loads the save
+    MainMenu --> Ground: Dev scenarios, debug builds only
     Playing --> Paused: Esc
     Paused --> Playing: Resume
     Paused --> MainMenu: Menu button saves first
@@ -343,7 +427,7 @@ stateDiagram-v2
     Playing --> GameOver: all meeples died
     GameOver --> Playing: Retry reloads the scene
     Ground --> GameOver: all meeples died
-    GameOver --> Ground: Retry reloads the scene
+    GameOver --> Ground: Retry reloads the scene, or rebuilds a dev scenario
     GameOver --> MainMenu: Menu button
     MainMenu --> [*]: Quit
     Paused --> [*]: Quit
@@ -351,9 +435,61 @@ stateDiagram-v2
     SettingsScreen --> [*]: Quit game
 ```
 
+## Editor tools
+
+Editor plugins live in `addons/`, the folder Godot loads them from. They run only in the editor, never in the game.
+
+The building table (`addons/building_table/`, #33) adds one **Game data** tab to the bottom panel, with three pages in it, and a warning box to the Inspector. The first two pages are for buildings. They read every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away, and each page has an Undo button that puts back the file of the last change, once (`building_saver.gd` keeps its text from before). When that change also made a new file, like New building... or New resource..., Undo moves the new file to the trash too.
+
+- **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost, a Special column that sums up the values only its kind has (a road's speed and prefer, a silo's food capacity), and its warnings. New building... copies a scene, so a copy of a road is a road.
+- **Building details** (`building_page.gd`) edits one building. On the left are the stages: each stage's picture cut from the sprite sheet with its cost under it. A road has no stages, so its left side is one Picture part instead. On the right are the name, text and menu icon, the game rules, the special values, the walk area, and the whole sprite sheet with each picture marked (`sheet_view.gd`). Each warning shows in the part it is about. Stages that share one cost change together; "Shared by N" gives one stage its own cost. Picking a row in Buildings picks the building here; Edit details or a double-click opens the page.
+  - **Special values** ("Road values", "Barn values"): every exported value the building's script, and any script between it and `Building`, adds. They are found from the script's property list, not by name, so a new kind of building shows its values with no change here. Numbers (with the step and range of an `@export_range`), ticks, text, choices and colours can be changed; scenes, lists and nodes are shown as text. A pile's Holds and the Town Hall's meeple counts keep their own rows. The ## comment above a value is its tooltip.
+  - **Walk area** (`walk_view.gd`): the finished picture over the footprint's grid cells and their fine cells, drawn where the game draws them for a building on grid cell (0, 0). Left-click or drag paints fine cells red, right-click or drag clears them, and Clear and Fill footprint set them all. One stroke is one save to `walk_cells`, so Undo takes back a whole stroke. `fine_cell` in `walk_view.gd` finds the fine cells with the same sums as `WalkGrid._area_ids`.
+  - Rows a building does not use are left out, in both pages: the facts list them in `unused`. The Town Hall has no Unlock. A road (`Road`) has no stages, costs, workers, hauls, footprint, walk area, ghost or menu icon: it is free, laid at once by dragging, and its button shows a piece of its art. Its art is drawn in its tint.
+- **Inspector**: picking the root node of a building scene shows its warnings at the top of the Inspector (`building_inspector.gd`), with a button to open it in Building details.
+
+The third page, **Resources** (`resource_table.gd`, #174), is for the things the world grows and drops. It has three pages of its own:
+
+- **Trees, rocks, bushes**: one row per scene in `assets/Scenes/Resources/`, with its picture. It edits whether the world grows it (the `spawnables` list in `assets/Scenes/Env/grid.tscn`), how many, how often it grows back and whether it clumps, how many hits it takes, its food cost and how many of each drop it leaves. A second small table holds what only bushes have: food per pick, regrow time and lives. The regrow check time at the top is the grid's `respawn_interval`. **New resource...** copies a tree, rock or bush scene beside the others, with a new uid and its own root name (`building_files.gd` `copy_scene`, the same as New building), and by default adds it to the `spawnables` list so the world grows it. It refuses a name that would show the same as a scene there is (`big_tree.tscn` beside `big-tree.tscn` both read "Big Tree"), and it says how many the copy will grow, because it keeps the Count of the one it copies. Undo takes it back. Then **Change picture...** opens (`picture_dialog.gd`): a tree or rock gets one picture, a whole image or a box of a sheet; a bush gets its `SpriteFrames` cut from a row of equal pictures. A picture too big for the window is shown smaller there.
+- **Drops**: one row per scene in `assets/Scenes/Resources/Drops/`, with what leaves it and how far and how long it flies.
+- **Village rules**: the numbers in `assets/Res/village_rules.tres`, the same `VillageRules` resource `Inventory` and `Population` load. Only food can be set to start in stock: wood and stone must lie in the world as drops for builders to carry, so stock of them that is only a number is a warning.
+
+Problems are listed above each table and the name of each row they are about turns orange: something that never grows, a scene nothing uses (not in the world's list and no file outside `addons/` loads it by path or uid; one only tests load says so, and not to delete it), a drop count of 0, a drop scene `ResourceDrop.SCENES` does not point to, fly min over fly max, new meeples moving in while food is short. Edits save straight away, the same way as the building tabs: a scene with unsaved changes in the editor is left alone, and an open one is reloaded.
+
+```mermaid
+flowchart LR
+    Plugin[plugin.gd<br/>adds the Game data tab and the Inspector box] --> Table[building_table.gd<br/>Buildings page]
+    Plugin --> Page[building_page.gd<br/>Building details page]
+    Plugin --> Inspector[building_inspector.gd<br/>warnings in the Inspector]
+    Plugin --> Resources[resource_table.gd<br/>Resources page]
+    Resources --> ResourceFacts[resource_facts.gd<br/>trees, rocks, bushes, drops, rules and their warnings]
+    Resources --> Saver
+    Resources --> Picture[picture_dialog.gd<br/>Change picture window]
+    Resources --> Files
+    ResourceFacts -. reads .-> ResourceScenes[(assets/Scenes/Resources/*.tscn<br/>Drops/*.tscn, grid.tscn)]
+    Resources -. saves .-> Rules[(village_rules.tres)]
+    Page --> Sheet[sheet_view.gd<br/>the whole sheet, marked]
+    Page --> Walk[walk_view.gd<br/>the walk area, painted]
+    Table --> Facts[building_facts.gd<br/>numbers, look and warnings of one scene]
+    Page --> Facts
+    Inspector --> Facts
+    Page --> Edits[building_edits.gd<br/>stage costs, adding and removing stages]
+    Table --> Saver[building_saver.gd<br/>opens, edits and saves a scene, and undoes the last change]
+    Page --> Saver
+    Saver --> Files[building_files.gd<br/>scene list, menu list, copying a scene]
+    Facts -. reads .-> Scenes[(assets/Scenes/Buildings/*.tscn)]
+    Saver -. saves .-> Scenes
+    Saver -. saves .-> ResourceScenes
+    Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
+```
+
+The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. The editor keeps only a building script's exported values, so the special values and the walk area must be `@export`s to show. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, that changing a shared stage cost changes it for every stage that shares it, until one is given its own, that a road lists its speed, prefer and tint as special values, and that the walk area page blocks the same fine cells as `WalkGrid` in every row phase. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
+
+A building's name is its optional `building_name`, or its file name when that is empty, so renaming a building never renames its file: saves and the build menu keep finding the scene by its path.
+
 ## Class diagrams
 
-Three diagrams cover 65 of the 71 game scripts. The six left out are tiny: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
+Three diagrams cover the game scripts but six tiny ones: `walk.gd`, `Blink.gd`, `menu_meeple.gd`, `resource_ui.gd`, `mouse.gd` (the cell cursor) and `village_rules.gd` (the numbers resource). Of the dev tools only `DevMenu`, `DevTool` and the tools that read the world most are drawn; the flowchart in [Dev tools](#dev-tools) has them all. The test runner (`assets/Scripts/Dev/test_runner/`) and the tests are left out too.
 
 How to read them:
 
@@ -400,6 +536,9 @@ classDiagram
         +walk: WalkGrid
         +path_budget_ms: float = 1.0
         +queue_path(meeple)
+        +meeples() / path_queue_size() / path_queue_place(meeple)
+        +paths_found / path_usec / meeple_usec: int, for the dev tools
+        +standing_count(): int
     }
     class WalkGrid {
         +leg_speeds: PackedFloat32Array
@@ -412,6 +551,29 @@ classDiagram
         +reach_point(goal, stop_cells, from)
         +may_take_road(from, to) / clear_line(from, to)
         +is_free(at) / free_point(at)
+        +changes: int / map_layers(), for the dev tools
+    }
+    class DevMenu {
+        <<scene>>
+        +debug builds only
+        +TOOLS: one tab per DevTool scene
+        +take_mouse(tool, status) / release_mouse(tool)
+        +find_tool(script): DevTool
+        +look_at_spot(at)
+    }
+    class DevTool {
+        +title / page / readout
+        +add_commands(console)
+        +world_input(event, at): bool
+    }
+    class PathTools {
+        +walk map, routes
+    }
+    class InspectTools {
+        +inspect_meeple(meeple) / inspect_building(building)
+    }
+    class PerfTools {
+        +frame time by part
     }
     class AreaIndex {
         +add(item, at) / remove(item, at) / move(item, from, to)
@@ -502,6 +664,8 @@ classDiagram
         +texture_for(item): Texture2D
         +is_still(): bool
         +cancel_job()
+        +remove_now(): dev tools' clear brush
+        +display_name(): String
         +is_marked(): bool
         +mark_for_clearing()
     }
@@ -512,6 +676,7 @@ classDiagram
         +frames: Array[BuildFrame]
         +min_to_start: Dictionary[String, int]
         +required_town_hall_level: int
+        +building_name: String
         +description: String
         +worker_slots: int
         +max_hauls: int
@@ -541,6 +706,8 @@ classDiagram
         +take_down(kind): ResourceDrop
         +moved_from(): Building / is_coming_down(): bool
         +icon(): Texture2D
+        +display_name(): String
+        +name_from_path(path) static
         +can_place_at() / placement_area()
         +area_at(grid, anchor): Array[Cell]
         +build_after(scene): PackedScene
@@ -550,6 +717,9 @@ classDiagram
         +mark_land(grid, cells)
         +land_not_cleared(cell)
         +cancel_waiting(say)
+        +finish_now(): bool, for the dev tools
+        +check_land(): for the dev tools
+        +incoming(): Dictionary[String, int]
     }
     class BuildFrame {
         <<resource>>
@@ -578,6 +748,7 @@ classDiagram
         +held(): int
         +has_room(): bool
         +store(drop)
+        +add_stock(amount): int, for the dev tools
         +claim() / unclaim()
         +spare(): int
         +unclaimed(): int
@@ -677,6 +848,14 @@ classDiagram
     Grid ..> Road : one copy per kind, out of the tree
     Grid ..> WalkGrid : walk, where meeples can go and their routes
     WalkGrid ..> GridObject : walks around its walk_cells
+    Grid *-- DevMenu : dev tools, debug builds only
+    DevMenu *-- DevTool : one per tab
+    DevTool <|-- PathTools
+    DevTool <|-- InspectTools
+    DevTool <|-- PerfTools
+    PathTools ..> WalkGrid : reads walk and meeples
+    InspectTools ..> Building : reads stage, stock, workers
+    PerfTools ..> Grid : reads the timings and counts
     Harvestable ..> ResourceDrop : breaks into
     ResourceDrop ..> DropLook : reads look and numbers
     Building ..> BuildFrame : cost per stage
@@ -713,11 +892,14 @@ classDiagram
         +waiting_player_jobs(): int
         +clear_waiting_player_jobs()
         +count_in_slots(): int
+        +waiting_jobs(): Array[Job] / open_slot_count(): int
+        +match_usec: int, for the dev tools
         +reset()
     }
     class Job {
         +cancelled: bool
         +place(): Vector2
+        +describe(): String
         +start(worker)
         +update(worker, delta): bool
         +abort(worker)
@@ -743,6 +925,8 @@ classDiagram
         +did_work()
         +set_highlighted(on)
         +die()
+        +is_dead() / centre() / target()
+        +add_way_lines(...) / way_state(), for the dev tools
     }
     class MeepleLook {
         <<scene>>
@@ -831,6 +1015,7 @@ classDiagram
         +tip(text) / fact(text) / warn(text)
         +cycle_speed()
         +set_speed_index(i)
+        +set_dev_speed(value) / has_dev_speed()
     }
     class UISounds {
         <<unnamed>>
@@ -855,6 +1040,8 @@ classDiagram
         +save_now(): bool
         +save_and_quit()
         +delete_save()
+        +save_copy(path) / load_copy(path) / read_copy(path): dev slots
+        +open_scenario_next() / is_scenario(): dev scenarios are not saved
         +restore_world(grid)
         +is_continued(): bool
     }
@@ -878,6 +1065,7 @@ classDiagram
         +DEFAULT_FOCUS: group name
         +using_mouse: bool
         +focus_default()
+        +is_typing(): bool
     }
     class SettingsMenu {
         +signal closed
@@ -926,6 +1114,7 @@ classDiagram
         +build_system: BuildSystem
         +open() / close()
         +unlocked_names(level)
+        +unlock_all: static, for the dev tools
         +display_name(scene) static
         +a road entry: start_build, which lays roads (places_by_drag)
     }
@@ -956,6 +1145,7 @@ classDiagram
     }
     class CameraControls {
         +move_speed, min_zoom, max_zoom
+        +moves in real time, not game time
         +zoom_by(factor)
         +zoom_to_mouse(factor)
         +is_zoomed_out(): bool

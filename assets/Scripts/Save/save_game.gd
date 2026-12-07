@@ -11,6 +11,9 @@ extends Node
 ##
 ## When: going back to the main menu, quitting, and on the Auto-save timer from Settings.
 ## Game over deletes the save, and Start asks before replacing it.
+## The dev tools' save slots write and load copies in files of their own (save_copy, load_copy), the same way.
+## A dev scenario (see DevScenarios), or a world loaded from a dev slot, is never saved over the real save, and its
+## game over leaves the real save alone.
 
 signal saved
 
@@ -31,6 +34,10 @@ var _grid : Grid = null
 var _continued := false
 var _game_over := false
 var _since_save := 0.0
+## True while the open world is a dev scenario or loaded from a dev slot: it is not saved, and its game over
+## deletes nothing.
+var _scenario := false
+var _scenario_next := false
 
 
 func _ready() -> void:
@@ -65,7 +72,34 @@ func delete_save() -> void:
 
 ## Loads the save and opens its level. False when there is no save it can read.
 func continue_game() -> bool:
-	var data := _read()
+	return _open(_read())
+
+
+## Saves the open world to `file_path`, apart from the real save, which it leaves alone. The dev tools' save slots
+## use it. False with no world open.
+func save_copy(file_path: String) -> bool:
+	if _grid == null or not is_instance_valid(_grid):
+		return false
+	return _write(file_path, _gather(_grid))
+
+
+## Loads the save at `file_path` and opens its level, as Continue does. The dev tools' save slots use it.
+## The world it opens is a test world, like a dev scenario: it is never saved over the real save.
+## False when there is no save there it can read.
+func load_copy(file_path: String) -> bool:
+	if not _open(_read(file_path)):
+		return false
+	open_scenario_next()
+	return true
+
+
+## Reads the save at `file_path`, for the dev tools' save slots. Empty when there is none it can read.
+func read_copy(file_path: String) -> Dictionary:
+	return _read(file_path)
+
+
+## Starts the game from saved `data`: its stock and speed now, and its world when its level opens.
+func _open(data: Dictionary) -> bool:
 	if data.is_empty():
 		return false
 	GameState.new_game()
@@ -77,17 +111,23 @@ func continue_game() -> bool:
 	return true
 
 
-## Saves the open world now. Does nothing with no world open or after game over.
+## Saves the open world now. Does nothing with no world open, after game over, or in a dev scenario.
 func save_now() -> bool:
-	if _grid == null or _game_over or not is_instance_valid(_grid):
+	if _grid == null or _game_over or _scenario or not is_instance_valid(_grid):
 		return false
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not _write(path, _gather(_grid)):
+		return false
+	_since_save = 0.0
+	saved.emit()
+	return true
+
+
+func _write(file_path: String, data: Dictionary) -> bool:
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Could not save the game: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	file.store_var(_gather(_grid))
-	_since_save = 0.0
-	saved.emit()
+	file.store_var(data)
 	return true
 
 
@@ -109,9 +149,20 @@ func pending_seed() -> int:
 	return _pending.get("seed", 0)
 
 
-## True when the open world was loaded from a save.
+## True when the open world was loaded from a save, or is a dev scenario. The HUD skips the opening tutorial then.
 func is_continued() -> bool:
 	return _continued
+
+
+## The next world that opens is a dev scenario: it is never saved over the real save, and its game over leaves
+## the real save alone. The dev save slots can still save it.
+func open_scenario_next() -> void:
+	_scenario_next = true
+
+
+## True while the open world is a dev scenario, or was loaded from a dev slot.
+func is_scenario() -> bool:
+	return _scenario
 
 
 ## The grid calls this once its world is made, new or loaded.
@@ -119,7 +170,9 @@ func world_opened(grid: Grid) -> void:
 	_grid = grid
 	_game_over = false
 	_since_save = 0.0
-	_continued = not _pending.is_empty()
+	_scenario = _scenario_next
+	_scenario_next = false
+	_continued = not _pending.is_empty() or _scenario
 	_pending = {}
 
 
@@ -130,11 +183,12 @@ func world_closed(grid: Grid) -> void:
 
 func _on_game_over() -> void:
 	_game_over = true
-	delete_save()
+	if not _scenario:
+		delete_save()
 
 
-func _read() -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
+func _read(file_path := path) -> Dictionary:
+	var file := FileAccess.open(file_path, FileAccess.READ)
 	if file == null:
 		return {}
 	var data: Variant = file.get_var()

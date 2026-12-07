@@ -3,8 +3,6 @@ class_name Grid
 
 const CELL := preload("res://assets/Scenes/Env/cell.tscn")
 const MEEPLE := preload("res://assets/Scenes/Meeple/meeple.tscn")
-const DEV_SPAWN_KEY := KEY_M
-const DEV_SPAWN_COUNT := 500
 const NEIGHBOURS : Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1),
 ]
@@ -106,6 +104,14 @@ var _round_radius := 0.0
 var walk : WalkGrid
 ## Meeples waiting for a route, served in turn at the start of each frame.
 var _path_queue : Array[Meeple] = []
+## How many routes have been searched for, and the time the route queue took in microseconds, since the world opened.
+## The dev tools read them.
+var paths_found := 0
+var path_usec := 0
+## The time the meeples took to move, work and draw, in microseconds, since the world opened. Measured in debug
+## builds only, for the dev tools' Perf overlay.
+var meeple_usec := 0
+var _measure := OS.is_debug_build()
 
 func _ready() -> void:
 	var started := Time.get_ticks_usec()
@@ -252,13 +258,6 @@ func _unhandled_input(event : InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		for s in _hovered:
 			s.node._on_clicked()
-	var key := event as InputEventKey
-	if not OS.is_debug_build() or key == null or key.physical_keycode != DEV_SPAWN_KEY or not key.pressed or key.echo:
-		return
-	var hall := TownHall.find_town_hall()
-	if hall != null:
-		for i in range(DEV_SPAWN_COUNT):
-			hall.spawn_meeple()
 
 func cell_at(world_pos : Vector2) -> Cell:
 	return _cell_or_null(_coords_at(world_pos))
@@ -364,6 +363,25 @@ func _make_way(box : Rect2) -> void:
 		if meeple.way_box.intersects(box):
 			meeple.make_way(box)
 
+## Every meeple on this grid, dead ones too until they have faded. Do not change the list.
+func meeples() -> Array[Meeple]:
+	return _meeples
+
+## How many trees, rocks and bushes stand on this grid.
+func standing_count() -> int:
+	var count := 0
+	for kind in _spawnables:
+		count += kind.count
+	return count
+
+## How many meeples wait for a route.
+func path_queue_size() -> int:
+	return _path_queue.size()
+
+## Where `meeple` is in the route queue, 0 first. -1 when it is not waiting.
+func path_queue_place(meeple : Meeple) -> int:
+	return _path_queue.find(meeple)
+
 ## Finds `meeple` a route when its turn comes, at the start of a frame. See WalkGrid.find_route.
 func queue_path(meeple : Meeple) -> void:
 	_path_queue.append(meeple)
@@ -376,11 +394,13 @@ func _serve_paths() -> void:
 	var started := Time.get_ticks_usec()
 	var served := 0
 	while served < _path_queue.size():
-		_path_queue[served].find_path()
+		if _path_queue[served].find_path():
+			paths_found += 1
 		served += 1
 		if Time.get_ticks_usec() - started >= budget * 1000.0:
 			break
 	_path_queue = _path_queue.slice(served)
+	path_usec += Time.get_ticks_usec() - started
 
 ## Puts `obj` before the objects on its row that stand left of it, so the ones on the right draw behind.
 func _sort_into_row(obj : GridObject) -> void:
@@ -694,12 +714,15 @@ func _load_spawnables() -> Array[Spawnable]:
 
 func _process(delta : float) -> void:
 	_serve_paths()
+	var started := Time.get_ticks_usec() if _measure else 0
 	var i := 0
 	while i < _meeples.size():
 		if _meeples[i].tick(delta):
 			i += 1
 		else:
 			_meeples.remove_at(i)
+	if _measure:
+		meeple_usec += Time.get_ticks_usec() - started
 	_update_hover()
 	_sleep_still()
 	_regrow_asleep(delta)

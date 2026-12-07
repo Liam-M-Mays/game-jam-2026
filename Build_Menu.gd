@@ -33,6 +33,9 @@ const TOOLTIP_LOCKED_COLOR := "ff6b5b"
 @export var locked_tint := Color(0.5, 0.5, 0.5, 0.6)
 @export var tooltip_style: StyleBox
 
+## The dev tools turn this on to unlock every building, whatever the Town Hall's level.
+static var unlock_all := false
+
 var build_system: BuildSystem
 var _templates := {}
 var _ordered_buildings: Array[PackedScene] = []
@@ -42,8 +45,13 @@ var _tooltip: PanelContainer
 var _tooltip_label: RichTextLabel
 
 
+## The name the player sees for [param scene]: its root's building_name, or else its file name.
 static func display_name(scene: PackedScene) -> String:
-	return scene.resource_path.get_file().get_basename().trim_suffix("_build").capitalize()
+	var state := scene.get_state()
+	for index in state.get_node_property_count(0):
+		if state.get_node_property_name(0, index) == &"building_name" and state.get_node_property_value(0, index) != "":
+			return state.get_node_property_value(0, index)
+	return Building.name_from_path(scene.resource_path)
 
 
 func _ready() -> void:
@@ -84,7 +92,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if get_tree().paused:
+	if get_tree().paused or InputMode.is_typing():
 		return
 	for index in mini(HOTKEYS.size(), _ordered_buildings.size()):
 		if event.is_action_pressed(HOTKEYS[index]):
@@ -298,7 +306,7 @@ func _has_room(building: Building) -> bool:
 
 
 func _is_locked(building: Building) -> bool:
-	return building.required_town_hall_level > TownHall.current_level()
+	return not unlock_all and building.required_town_hall_level > TownHall.current_level()
 
 
 func _cost_text(costs: Dictionary) -> String:

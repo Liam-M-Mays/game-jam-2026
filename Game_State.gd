@@ -14,10 +14,13 @@ const SPEEDS: Array[float] = [1.0, 1.5, 2.0, 3.0]
 var _last_toast_time := {}
 var _tips_shown := {}
 var _speed_index := 0
+## A speed the dev tools set, off the SPEEDS list, or -1 when they set none. 0 holds the game still.
+var _dev_speed := -1.0
 
+## The speed the game runs at: the dev tools' speed when they set one, or else the player's.
 var speed: float:
 	get:
-		return SPEEDS[_speed_index]
+		return _dev_speed if _dev_speed >= 0.0 else SPEEDS[_speed_index]
 
 var hunger := MAX_HUNGER:
 	set(value):
@@ -68,14 +71,35 @@ func restore_tips_shown(ids: Array) -> void:
 	for id in ids:
 		_tips_shown[id] = true
 
+## Sets the player's speed, and ends a speed the dev tools set.
 func set_speed_index(index: int) -> void:
 	_speed_index = clampi(index, 0, SPEEDS.size() - 1)
+	_dev_speed = -1.0
+	_apply_speed()
+
+
+## The F key and the HUD's speed button. While the dev tools set a speed, it goes back to the player's speed first.
+func cycle_speed() -> void:
+	if has_dev_speed():
+		set_speed_index(_speed_index)
+	else:
+		set_speed_index((_speed_index + 1) % SPEEDS.size())
+
+
+## Runs the game at `value` for the dev tools: any speed, or 0 to hold it still. Below 0 goes back to the player's speed.
+func set_dev_speed(value: float) -> void:
+	_dev_speed = value if value >= 0.0 else -1.0
+	_apply_speed()
+
+
+## True while the dev tools set the speed.
+func has_dev_speed() -> bool:
+	return _dev_speed >= 0.0
+
+
+func _apply_speed() -> void:
 	Engine.time_scale = speed
 	speed_changed.emit(speed)
-
-
-func cycle_speed() -> void:
-	set_speed_index((_speed_index + 1) % SPEEDS.size())
 
 
 func toast(text: String, kind: int = ToastKind.INFO) -> void:

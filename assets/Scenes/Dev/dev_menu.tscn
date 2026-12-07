@@ -1,0 +1,189 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/dev_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://assets/Scripts/Dev/dev_console.gd" id="2_console"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.2, 0.23, 0.22, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.36, 0.34, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_page"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.27, 0.31, 0.3, 1)
+
+[sub_resource type="Theme" id="Theme_dev"]
+default_font_size = 22
+PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
+TabContainer/styles/panel = SubResource("StyleBoxFlat_page")
+
+[node name="DevMenu" type="Node2D" node_paths=PackedStringArray("ui", "panel", "tabs", "console", "console_button", "close_button", "status_box", "status_label", "readouts")]
+process_mode = 3
+z_index = 100
+script = ExtResource("1_menu")
+ui = NodePath("UI")
+panel = NodePath("UI/Root/Panel")
+tabs = NodePath("UI/Root/Panel/Box/Tabs")
+console = NodePath("UI/Root/Console")
+console_button = NodePath("UI/Root/Panel/Box/Top/Console")
+close_button = NodePath("UI/Root/Panel/Box/Top/Close")
+status_box = NodePath("UI/Root/Status")
+status_label = NodePath("UI/Root/Status/Label")
+readouts = NodePath("UI/Root/Readouts")
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Root" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("Theme_dev")
+
+[node name="Hint" type="Label" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -856.0
+offset_top = 100.0
+offset_right = -24.0
+offset_bottom = 130.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+text = "Dev build:   key left of 1 = dev menu    / = console"
+horizontal_alignment = 2
+
+[node name="Readouts" type="VBoxContainer" parent="UI/Root"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 140.0
+offset_right = 584.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Panel" type="PanelContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -856.0
+offset_top = 140.0
+offset_right = -16.0
+offset_bottom = 180.0
+grow_horizontal = 0
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/Panel"]
+layout_mode = 2
+
+[node name="Top" type="HBoxContainer" parent="UI/Root/Panel/Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Root/Panel/Box/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Dev menu"
+
+[node name="Console" type="Button" parent="UI/Root/Panel/Box/Top"]
+layout_mode = 2
+tooltip_text = "Opens the dev console, where you can type commands. The / key does too. Type help there to see them all."
+focus_mode = 0
+text = "Console (/)"
+
+[node name="Close" type="Button" parent="UI/Root/Panel/Box/Top"]
+layout_mode = 2
+tooltip_text = "Closes the dev menu. The key left of 1 (` or §) opens and closes it. What you turned on stays on."
+focus_mode = 0
+text = "Close (key left of 1)"
+
+[node name="Tabs" type="TabContainer" parent="UI/Root/Panel/Box"]
+layout_mode = 2
+focus_mode = 0
+
+[node name="Status" type="PanelContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -176.0
+offset_right = 330.0
+offset_bottom = -132.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="UI/Root/Status"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Left click the ground."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Console" type="PanelContainer" parent="UI/Root" node_paths=PackedStringArray("output", "input", "close_button")]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -496.0
+offset_right = 616.0
+offset_bottom = -16.0
+grow_vertical = 0
+script = ExtResource("2_console")
+output = NodePath("Box/Output")
+input = NodePath("Box/Input")
+close_button = NodePath("Box/Top/Close")
+
+[node name="Box" type="VBoxContainer" parent="UI/Root/Console"]
+layout_mode = 2
+
+[node name="Top" type="HBoxContainer" parent="UI/Root/Console/Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/Root/Console/Box/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Dev console"
+
+[node name="Close" type="Button" parent="UI/Root/Console/Box/Top"]
+layout_mode = 2
+tooltip_text = "Closes the console. Esc does too. / opens it again."
+focus_mode = 0
+text = "Close (Esc)"
+
+[node name="Output" type="RichTextLabel" parent="UI/Root/Console/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 0
+theme_override_font_sizes/normal_font_size = 20
+scroll_following = true
+selection_enabled = true
+
+[node name="Input" type="LineEdit" parent="UI/Root/Console/Box"]
+layout_mode = 2
+tooltip_text = "Type a command and press Enter. help lists them. Tab completes, Up and Down bring back earlier lines, Esc closes."
+placeholder_text = "Type a command, like help. Esc closes."
+keep_editing_on_text_submit = true

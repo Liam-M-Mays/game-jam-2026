@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/path_tools.gd" id="1_tools"]
+[ext_resource type="Shader" path="res://assets/Shaders/walk_map.gdshader" id="2_map"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_map"]
+shader = ExtResource("2_map")
+
+[node name="PathTools" type="Node2D" node_paths=PackedStringArray("page", "walk_map_box", "routes_box", "spawn_button", "walk_map")]
+script = ExtResource("1_tools")
+title = "Paths"
+page = NodePath("Page")
+walk_map_box = NodePath("Page/WalkMap")
+routes_box = NodePath("Page/Routes")
+spawn_button = NodePath("Page/Spawn")
+walk_map = NodePath("WalkMap")
+
+[node name="WalkMap" type="Sprite2D" parent="."]
+show_behind_parent = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_map")
+centered = false
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="WalkMap" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "Tints where meeples can walk. Red: a building. Brown: a road. Dark: off the world."
+focus_mode = 0
+text = "Walk map"
+
+[node name="Routes" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "Draws the way ahead of every meeple on screen."
+focus_mode = 0
+text = "All routes"
+
+[node name="Legend" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "white: straight   blue: route\norange: road   red dot: holding still"
+autowrap_mode = 3
+
+[node name="Spawn" type="Button" parent="Page"]
+layout_mode = 2
+tooltip_text = "Adds 500 meeples at the Town Hall, for a stress test. The M key does the same."
+focus_mode = 0
+text = "Add 500 meeples (M)"
+
+[node name="More" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "One meeple's way: the Inspect tab.\nRoute numbers: the Perf tab."
+autowrap_mode = 3

@@ -177,14 +177,14 @@ func _clear_path() -> void:
 	_path_i = 0
 
 ## Grid calls this when this meeple's turn in the route queue comes. One that got there walking
-## straight meanwhile needs none.
-func find_path() -> void:
+## straight meanwhile needs none. Returns true when it searched for a route.
+func find_path() -> bool:
 	if not _waiting or _dead_time >= 0.0:
-		return
+		return false
 	_waiting = false
 	_hold = false
 	if _target.distance_to(position) <= 1.0:
-		return
+		return false
 	var route := grid.walk.find_route(position, _target)
 	_path = route["points"]
 	_path_road = route["road"]
@@ -193,6 +193,7 @@ func find_path() -> void:
 	if not _path.is_empty():
 		_target = _path[_path.size() - 1]
 	_box_way()
+	return true
 
 ## Sets `way_box` around the meeple, its target and the points of its way still ahead.
 func _box_way() -> void:
@@ -200,6 +201,56 @@ func _box_way() -> void:
 	for k in range(_path_i, _path.size()):
 		box = box.expand(_path[k])
 	way_box = box.grow(1.0)
+
+## True once it has died. It lies on the ground a moment before it is gone.
+func is_dead() -> bool:
+	return _dead_time >= 0.0
+
+## The middle of its body, in Grid's space. The dev tools pick a meeple by it.
+func centre() -> Vector2:
+	return position + _look.offset * _look.scale
+
+## Adds the legs of its way still ahead to the dev tools' lines, two points a leg: to `straight` when
+## it walks straight with no route, to `route` or `road` for the legs of a route, off or along a road.
+## One waiting for a route where the line is blocked adds its position to `held`. One standing adds nothing.
+func add_way_lines(straight : PackedVector2Array, route : PackedVector2Array, road : PackedVector2Array,
+		held : PackedVector2Array) -> void:
+	if _dead_time >= 0.0:
+		return
+	if _hold:
+		held.append(position)
+		return
+	if _target.distance_to(position) <= 1.0:
+		return
+	var from := position
+	for k in range(_path_i, _path.size()):
+		var lines := road if _path_road[k] != 0 else route
+		lines.append(from)
+		lines.append(_path[k])
+		from = _path[k]
+	if _path_i >= _path.size():
+		straight.append(position)
+		straight.append(_target)
+
+## Where it is going, in Grid's space: the end of its way.
+func target() -> Vector2:
+	return _target
+
+## What it is doing with its way, in a few words, for the dev tools.
+func way_state() -> String:
+	if _dead_time >= 0.0:
+		return "dead"
+	if _hold:
+		return "holding: waiting for a route, the line is blocked"
+	if _target.distance_to(position) <= 1.0:
+		return "wandering, standing" if _wandering else "standing"
+	var doing := "wandering" if _wandering else "walking"
+	if _waiting:
+		return doing + " straight while it waits for a route"
+	if _path_i >= _path.size():
+		return doing + " straight, no route needed"
+	var on_road := " on a road" if _path_road[_path_i] != 0 else ""
+	return "%s a route%s, %d of %d points left" % [doing, on_road, _path.size() - _path_i, _path.size()]
 
 ## Asks for a new way to the same target, after a building was put in the way.
 func _find_new_way() -> void:
