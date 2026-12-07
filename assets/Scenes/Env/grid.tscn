@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://fdmon1owxpbq" path="res://assets/Scenes/Resources/george_bush.tscn" id="5_bush"]
 [ext_resource type="PackedScene" uid="uid://bs6xoi7v5b3bc" path="res://assets/Scenes/Resources/big-rock.tscn" id="6_bigrock"]
 [ext_resource type="PackedScene" uid="uid://bj1mtuewe62mc" path="res://assets/Scenes/Buildings/town_hall.tscn" id="7_hut"]
-[ext_resource type="PackedScene" path="res://assets/Scenes/Dev/path_tools.tscn" id="8_tools"]
+[ext_resource type="PackedScene" path="res://assets/Scenes/Dev/dev_menu.tscn" id="8_tools"]
 
 [node name="Grid" type="Node2D" unique_id=1279537889]
 y_sort_enabled = true
@@ -15,4 +15,4 @@ script = ExtResource("1_j5gty")
 start_building = ExtResource("7_hut")
 spawnables = Array[PackedScene]([ExtResource("2_tree"), ExtResource("3_rock"), ExtResource("4_bigtree"), ExtResource("5_bush"), ExtResource("6_bigrock")])
 
-[node name="PathTools" parent="." instance=ExtResource("8_tools")]
+[node name="DevMenu" parent="." instance=ExtResource("8_tools")]

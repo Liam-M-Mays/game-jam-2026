@@ -77,6 +77,20 @@ GODOT="/path/to/Godot" bash .github/ci/run_tests.sh
 GODOT="/path/to/Godot" bash .github/ci/run_tests.sh --only=job_matching
 ```
 
+## Soak test (local only)
+
+CI does not run this. It opens the game in a window with thousands of meeples, lets it play for a few minutes, and fails if Godot prints any error or warning before the time is up. It also fails when the game hangs or quits early.
+
+```bash
+GODOT="/path/to/Godot" bash .github/ci/run_soak.sh
+```
+
+- By default it runs the `meeples5000` scenario for 3 minutes. That takes about 3 and a half minutes in all.
+- Pick another scenario and length: `bash .github/ci/run_soak.sh meeples10000 5`. The scenarios are in `assets/Scripts/Dev/dev_scenarios.gd`, or type `scenario` in the game's dev console.
+- It prints a line every 30 seconds with the meeples and the FPS, and the lowest FPS at the end. The whole log goes to `mighty-meeple-soak.log` in your temp folder.
+- The leak reports Godot prints while it shuts down are left out, as `checks.py` does.
+- Use the editor's Godot (a debug build). An exported game has no dev scenarios.
+
 ## Other automation
 
 | Workflow | What it does |

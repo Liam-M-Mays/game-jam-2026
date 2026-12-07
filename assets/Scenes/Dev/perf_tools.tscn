@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/perf_tools.gd" id="1_perf"]
+
+[node name="PerfTools" type="Node2D" node_paths=PackedStringArray("overlay_box", "numbers_label", "bar", "parts_label", "legend_label", "page", "readout")]
+script = ExtResource("1_perf")
+overlay_box = NodePath("Page/Overlay")
+numbers_label = NodePath("Readout/Box/Numbers")
+bar = NodePath("Readout/Box/Bar")
+parts_label = NodePath("Readout/Box/Parts")
+legend_label = NodePath("Page/Parts")
+title = "Perf"
+page = NodePath("Page")
+readout = NodePath("Readout")
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Overlay" type="CheckBox" parent="Page"]
+layout_mode = 2
+tooltip_text = "Shows the FPS, the counts and where each frame's time goes, at the top left. It stays while this menu is closed."
+focus_mode = 0
+text = "Perf overlay"
+
+[node name="Parts" type="RichTextLabel" parent="Page"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 20
+fit_content = true
+
+[node name="Readout" type="PanelContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Readout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Numbers" type="Label" parent="Readout/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Measuring..."
+
+[node name="Bar" type="Control" parent="Readout/Box"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Parts" type="RichTextLabel" parent="Readout/Box"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/normal_font_size = 18
+fit_content = true

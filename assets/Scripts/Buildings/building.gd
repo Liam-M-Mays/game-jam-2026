@@ -260,6 +260,12 @@ func mark_land(at_grid : Grid, at_cells : Array[Cell]) -> void:
 		if cell.occupant is Standing:
 			at_grid.wake(cell.occupant).mark_for_clearing()
 
+## Checks its land now, not on its timer: once the cells are clear, building starts. The dev tools use this after
+## clearing the land, also while the game is held still. Does nothing when it is not waiting for its land.
+func check_land() -> void:
+	if is_waiting_for_land():
+		_check_land()
+
 ## Starts building once its cells are clear. Until then it marks what still stands on them, again,
 ## in case a lumberjack or a bush picker let go of it.
 func _check_land() -> void:
@@ -359,6 +365,10 @@ func left_total() -> int:
 	for kind in _left:
 		total += _left[kind]
 	return total
+
+## The drops on their way here, per kind: hauls walking to them or carrying them. The dev tools show it.
+func incoming() -> Dictionary[String, int]:
+	return _incoming.duplicate()
 
 ## A haul put back from a save is on its way here with `count` drops of `kind`.
 func add_incoming(kind : String, count : int) -> void:
@@ -637,6 +647,24 @@ func _finish_construction() -> void:
 	_set_missing({})
 	Inventory.changed.disconnect(_request_hauls)
 	complete()
+
+## Finishes it at once, as if every stage had been paid for, and calls back the builders bringing it drops.
+## A moved building's old one goes at once too. The dev tools use this. Returns false when it is not being built.
+func finish_now() -> bool:
+	if not _constructing:
+		return false
+	# Not building for a moment, so the hauls given back below do not make it ask again.
+	_constructing = false
+	JobSystem.recall_hauls(self)
+	_drop_queued_hauls()
+	var old := moved_from()
+	if old != null:
+		old._left.clear()
+		old._show_left()
+	_constructing = true
+	_built = last_stage()
+	_finish_construction()
+	return true
 
 ## Asks for what it needs now. SaveGame calls this once a save is loaded, oldest site first.
 func request_hauls() -> void:
