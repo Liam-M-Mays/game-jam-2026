@@ -43,6 +43,7 @@ food_cost = 1
 target_count = 60
 respawn_chance = 1.0
 edge_distance_curve = SubResource("Curve_spawn")
+cluster_bonus = 0.3
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1452940078]
 

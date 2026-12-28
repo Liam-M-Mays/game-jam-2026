@@ -35,6 +35,7 @@ offset = Vector2(4, -6.5)
 script = ExtResource("2_4sa4q")
 hit_sound = &"axe"
 looks = Array[Texture2D]([SubResource("Look_0"), SubResource("Look_1"), SubResource("Look_2"), SubResource("Look_3")])
+wobble_interval = 0.8
 wobbles_to_break = 6
 area = NodePath("Area2D")
 drops = Dictionary[PackedScene, int]({ExtResource("3_drop"): 3})
@@ -42,6 +43,7 @@ food_cost = 2
 target_count = 34
 respawn_chance = 1.0
 edge_distance_curve = SubResource("Curve_spawn")
+cluster_bonus = 0.1
 footprint = 2
 
 [node name="Area2D" type="Area2D" parent="." unique_id=229750980]

@@ -7,13 +7,13 @@
 [sub_resource type="Resource" id="Frame_0"]
 script = ExtResource("3_phase")
 costs = Dictionary[String, int]({
-"stone": 2
+"stone": 1
 })
 
 [sub_resource type="Resource" id="Frame_1"]
 script = ExtResource("3_phase")
 costs = Dictionary[String, int]({
-"stone": 2
+"stone": 1
 })
 
 [sub_resource type="Resource" id="Frame_2"]
