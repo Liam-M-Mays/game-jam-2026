@@ -27,7 +27,7 @@ offset_bottom = 40.0
 
 [node name="WalkMap" type="CheckBox" parent="Page"]
 layout_mode = 2
-tooltip_text = "Tints the cells. Red: a building, slow to walk through. Brown: a road. Dark: off the world."
+tooltip_text = "Tints the cells. Red: a building, slow to walk through. Blue: water, slow too. Brown: a road. Dark: off the world."
 focus_mode = 0
 text = "Walk map"
 

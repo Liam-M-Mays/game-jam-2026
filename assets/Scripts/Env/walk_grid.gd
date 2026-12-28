@@ -2,10 +2,10 @@ extends RefCounted
 class_name WalkGrid
 ## Where meeples can walk, how fast, and the routes they take. Grid owns one, as `walk`.
 ##
-## It works in whole grid cells. Every cell is open ground, a building or a kind of road, and each of those
+## It works in whole grid cells. Every cell is open ground, a building, water or a kind of road, and each of those
 ## has one number: how many times faster than on open ground a meeple walks there (see `speeds`). That number is
 ## also its cost: a cell walked at a third of the speed counts three times as long. So a route is simply the
-## quickest way, a building is walked through only when going around takes longer, and nothing can wall meeples in.
+## quickest way, a building or water is walked through only when going around takes longer, and nothing can wall meeples in.
 ##
 ## A trip is straight when no other way is quicker. Otherwise it is searched on the cells and pulled straight
 ## wherever that is no slower. Roads are a small graph of their own as well, so a long trip finds one that is
@@ -17,7 +17,8 @@ class_name WalkGrid
 ## What is on a cell. A road's byte is ROAD plus its kind.
 const OPEN := 0
 const BUILDING := 1
-const ROAD := 2
+const WATER := 2
+const ROAD := 3
 ## Off the world.
 const NONE := 255
 ## The cost the search gives open ground. Below 1 the search trusts its guess of what is left more: it is much
@@ -34,9 +35,9 @@ const OPEN_RINGS := 8
 ## A cell that is not anywhere.
 const NOWHERE := Vector2i(-1000000, -1000000)
 
-## How many times faster than on open ground a meeple walks, by what is on the cell: OPEN, BUILDING, then
+## How many times faster than on open ground a meeple walks, by what is on the cell: OPEN, BUILDING, WATER, then
 ## each kind of road. A meeple keeps a reference to read as it walks.
-var speeds := PackedFloat32Array([1.0, 1.0])
+var speeds := PackedFloat32Array([1.0, 1.0, 1.0])
 ## Goes up by one whenever a building or a road comes or goes, so the dev tools know to draw the walk map again.
 var changes := 0
 
@@ -89,6 +90,14 @@ func build(cells : Array[Vector2i], grid_size : int, cell_scale : Vector2, build
 	for row in range(_size):
 		for run in range(_row_runs[row], _row_runs[row + 1]):
 			_astar.fill_solid_region(Rect2i(_run_a[run], row, _run_b[run] - _run_a[run], 1), false)
+
+## Puts water on the cells that have it in `cells` (see Water.cells). Meeples wade at `speed` times their speed.
+func add_water(cells : PackedByteArray, speed : float) -> void:
+	speeds[WATER] = speed
+	for i in range(cells.size()):
+		if cells[i] != Water.DRY:
+			_set_on(Vector2i(i % _size, i / _size), WATER)
+	changes += 1
 
 ## Works out which roads are joined, so the first trips after loading do not wait for it.
 func finish_load() -> void:
@@ -150,16 +159,16 @@ func set_road(coords : Vector2i, kind : int) -> void:
 func cell_of(at : Vector2) -> Vector2i:
 	return Vector2i((_to_cells * at).floor())
 
-## What is on the cell at `coords`: OPEN, BUILDING, ROAD plus a kind, or NONE.
+## What is on the cell at `coords`: OPEN, BUILDING, WATER, ROAD plus a kind, or NONE.
 func on(coords : Vector2i) -> int:
 	if coords.x < 0 or coords.y < 0 or coords.x >= _size or coords.y >= _size:
 		return NONE
 	return _on[coords.x + coords.y * _size]
 
-## True when a meeple may stand and wait at `at`: on the world and not in a building.
+## True when a meeple may stand and wait at `at`: on the world and not in a building or in water.
 func is_open(at : Vector2) -> bool:
 	var here := on(cell_of(at))
-	return here != BUILDING and here != NONE
+	return here != BUILDING and here != WATER and here != NONE
 
 ## The point nearest `at` where a meeple may stand and wait: `at` itself, or a spot just inside the nearest open
 ## cell. `at` when there is none near.
@@ -170,11 +179,11 @@ func open_point(at : Vector2) -> Vector2:
 func world_point(at : Vector2) -> Vector2:
 	return at if on(cell_of(at)) != NONE else _nearest_point(at, true)
 
-## True when the straight line from `from` to `to` crosses no building and stays on the world.
+## True when the straight line from `from` to `to` crosses no building or water and stays on the world.
 func clear_line(from : Vector2, to : Vector2) -> bool:
 	for run in _line(from, to):
 		var here := int(run.y)
-		if here == BUILDING or here == NONE:
+		if here == BUILDING or here == WATER or here == NONE:
 			return false
 	return true
 
@@ -191,7 +200,7 @@ func straight_way(from : Vector2, to : Vector2) -> Dictionary:
 	return {"points": points, "ground": ground}
 
 ## True when another way than the straight line, which takes `time` (see line_time), might be quicker: a
-## building or the edge of the world is in the way, or a road is near enough to help.
+## building, water or the edge of the world is in the way, or a road is near enough to help.
 func may_find_quicker(from : Vector2, to : Vector2, time : float) -> bool:
 	return time > from.distance_to(to) * 1.001 or not _roads_for(from, to, time).is_empty()
 
@@ -457,8 +466,8 @@ func _set_on(coords : Vector2i, what : int) -> void:
 	_on[coords.x + coords.y * _size] = what
 	_astar.set_point_weight_scale(coords, WEIGHT / speeds[what])
 
-## A spot just inside the nearest cell that is on the world and, unless `buildings`, not a building.
-func _nearest_point(at : Vector2, buildings : bool) -> Vector2:
+## A spot just inside the nearest cell that is on the world and, unless `anywhere`, not a building or water.
+func _nearest_point(at : Vector2, anywhere : bool) -> Vector2:
 	var p := _to_cells * at
 	var home := Vector2i(p.floor())
 	var best := at
@@ -470,7 +479,7 @@ func _nearest_point(at : Vector2, buildings : bool) -> Vector2:
 					continue
 				var coords := home + Vector2i(dx, dy)
 				var here := on(coords)
-				if here == NONE or (here == BUILDING and not buildings):
+				if here == NONE or ((here == BUILDING or here == WATER) and not anywhere):
 					continue
 				var spot := _from_cells * p.clamp(Vector2(coords) + Vector2(0.1, 0.1), Vector2(coords) + Vector2(0.9, 0.9))
 				# On a tie the one in front wins.

@@ -173,7 +173,7 @@ func _walk_to(to : Vector2) -> void:
 	var straight := walk.straight_way(position, to)
 	if straight["ground"] != ON_GRASS:
 		_take_way(straight)
-	_hold = straight["ground"].has(WalkGrid.BUILDING)
+	_hold = straight["ground"].has(WalkGrid.BUILDING) or straight["ground"].has(WalkGrid.WATER)
 	if walk.may_find_quicker(position, to, walk.line_time(position, to)):
 		if not _waiting:
 			_waiting = true
@@ -265,7 +265,7 @@ func way_state() -> String:
 	if _dead_time >= 0.0:
 		return "dead"
 	if _hold:
-		return "holding: waiting for a route, a building is in the way"
+		return "holding: waiting for a route, a building or water is in the way"
 	if _target.distance_to(position) <= 1.0:
 		return "wandering, standing" if _wandering else "standing"
 	var doing := "wandering" if _wandering else "walking"
@@ -276,6 +276,8 @@ func way_state() -> String:
 	var over := ""
 	if _path_ground[_path_i] == WalkGrid.BUILDING:
 		over = " through a building"
+	elif _path_ground[_path_i] == WalkGrid.WATER:
+		over = " through water"
 	elif _path_ground[_path_i] >= WalkGrid.ROAD:
 		over = " on a road"
 	return "%s a route%s, %d of %d points left" % [doing, over, _path.size() - _path_i, _path.size()]

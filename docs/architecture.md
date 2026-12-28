@@ -282,19 +282,25 @@ stateDiagram-v2
     Dead --> [*]
 ```
 
+## Rivers and lakes
+
+From `water.gd`, `grid.gd` and `yard_ground.gdshader`. A round world gets water in `Grid._make_water`, right after its cells. `Water.make` works by cell, as the light and dark land do, so the water leans with the grid. The first river crosses the world in slow bends, the others run until they join it, each has a side stream, and lakes fill the low spots of a noise. The numbers are on the Grid node, under Water: `rivers`, `river_width`, `lake_share` and `water_speed`. The giant has none.
+
+The `Water` is the occupant of each of its cells, so everything that asks for a free cell stays off it: buildings, roads, barns' plots, trees, rocks, bushes and drops. In the `WalkGrid` its cells are WATER, which is slow like a building. The shader draws it 1 pixel lower than the land, and curves its shore a few pixels away from the cells' sides. A save keeps the water itself, so changing how water is made never floods a saved village. A save from before there was water stays dry.
+
 ## How meeples find their way
 
-From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It works in whole grid cells. Each cell is open ground, a building or a kind of road, and each of those has one number in `WalkGrid.speeds`: how many times faster than on open ground a meeple walks there. That number is the cost too, so there is nothing else to tune: a road with `speed` 3 costs a third as much, and a building at `Grid.building_speed` 0.3 costs 3.3 times as much. A route is always the quickest way it finds.
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It works in whole grid cells. Each cell is open ground, a building, water or a kind of road, and each of those has one number in `WalkGrid.speeds`: how many times faster than on open ground a meeple walks there. That number is the cost too, so there is nothing else to tune: a road with `speed` 3 costs a third as much, and a building at `Grid.building_speed` or water at `Grid.water_speed` 0.3 costs 3.3 times as much. A route is always the quickest way it finds.
 
 Every building stands in the way on its whole footprint, apart from farms, which meeples walk over like trees, rocks and bushes (`GridObject.blocks_walking`). Meeples walk around a building, or slowly through it when going around takes longer, so buildings never wall anything in. A site counts from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
 
-A meeple's `move_to` walks straight at once when no building is in the way and no road near could be quicker. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight, or stands still when a building is in the way. `WalkGrid.find_route` compares the times of up to three ways: straight, searched on the cells (`AStarGrid2D`), and by road. The last two are pulled straight wherever that is no slower. Roads are also a small `AStar2D` of their own, so a trip of any length finds one up to 12 cells off, and joins and leaves it where that is quickest. A way is cut into legs where the ground changes, and each leg has the speed of what is under it. A goal in another part of the world, as on the giant, is walked to in a straight line.
+A meeple's `move_to` walks straight at once when no building or water is in the way and no road near could be quicker. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight, or stands still when a building is in the way. `WalkGrid.find_route` compares the times of up to three ways: straight, searched on the cells (`AStarGrid2D`), and by road. The last two are pulled straight wherever that is no slower. Roads are also a small `AStar2D` of their own, so a trip of any length finds one up to 12 cells off, and joins and leaves it where that is quickest. A way is cut into legs where the ground changes, and each leg has the speed of what is under it. A goal in another part of the world, as on the giant, is walked to in a straight line.
 
 Meeples keep right: each is drawn a little to the right of its way (`MeepleLook.keep_right`, plus its own share of `spread`), so two that meet pass each other and a group spreads out. Standing, each has its own spot. It only moves the picture; `Meeple.position` stays on the way.
 
 When `Grid.place` puts down a building, meeples standing about on it walk off (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the building, so placing one among thousands of meeples stays cheap.
 
-To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has two views: the walk map (`walk_map.gdshader` tints the cells, red on a building, brown on a road of any kind, dark off the world) and every meeple's way ahead (`Meeple.add_way_lines`). M adds 500 meeples at the Town Hall. The Inspect tab shows one clicked meeple's way and state (`Meeple.way_state`), and the Perf tab the route numbers from `Grid.paths_found` and `Grid.path_usec`.
+To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has two views: the walk map (`walk_map.gdshader` tints the cells, red on a building, blue on water, brown on a road of any kind, dark off the world) and every meeple's way ahead (`Meeple.add_way_lines`). M adds 500 meeples at the Town Hall. The Inspect tab shows one clicked meeple's way and state (`Meeple.way_state`), and the Perf tab the route numbers from `Grid.paths_found` and `Grid.path_usec`.
 
 ## Dev tools
 
@@ -536,16 +542,24 @@ classDiagram
         +add_road(cell, kind) / remove_road(cell)
         +saved_roads() / restore_road(coords, kind)
         +walk: WalkGrid
+        +water: Water, or null
         +path_budget_ms: float = 1.0
         +queue_path(meeple)
         +meeples() / path_queue_size() / path_queue_place(meeple)
         +paths_found / path_usec / meeple_usec: int, for the dev tools
         +standing_count(): int
     }
+    class Water {
+        +cells: PackedByteArray, dry, a river's way or a lake
+        +make(lands, size, world_seed, rivers, width, lake_share)
+        +is_wet(coords) / is_near(coords, reach)
+        +saved() / restore(packed, size)
+    }
     class WalkGrid {
-        +speeds: PackedFloat32Array, open ground, building, then each road kind
+        +speeds: PackedFloat32Array, open ground, building, water, then each road kind
         +build(cells, grid_size, cell_scale, building_speed)
         +add_building(obj) / remove_building(obj)
+        +add_water(cells, speed)
         +add_road_kind(speed)
         +set_road(coords, kind)
         +find_route(from, to): points and what is under each leg
@@ -842,6 +856,7 @@ classDiagram
     Cell ..> CellLayer : lit by
     Grid ..> RoadLayer : road kinds by coords, drawn by
     Grid ..> Road : one copy per kind, out of the tree
+    Grid ..> Water : water, the occupant of its cells
     Grid ..> WalkGrid : walk, where meeples can go and their routes
     WalkGrid ..> GridObject : a building is slow on its cells
     Grid *-- DevMenu : dev tools, debug builds only
@@ -1166,6 +1181,7 @@ classDiagram
         +start(world_seed)
         +shade_at(coords, depth): float
         +show_lands(dark, width, grid)
+        +show_water(cells, width)
         +set_outline(outline)
     }
     class MenuMeepleSpawner {

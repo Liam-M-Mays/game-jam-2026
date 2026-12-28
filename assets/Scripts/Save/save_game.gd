@@ -1,7 +1,7 @@
 extends Node
 ## Autoload `SaveGame`. Keeps one saved village in user://savegame.dat and puts it back on Continue.
 ##
-## What is saved: the world's seed (the same seed makes the same cells and ground), every tree, rock
+## What is saved: the world's seed (the same seed makes the same cells and ground), its water, every tree, rock
 ## and bush with its wear and the player's marks, every building with its stage, workers, pile stock,
 ## farm growth and Town Hall level, every meeple with its colour and workplace, the drops on the
 ## ground, every road with its kind, the food stock, the game speed, the camera and the one-time tips
@@ -150,6 +150,11 @@ func pending_seed() -> int:
 	return _pending.get("seed", 0)
 
 
+## The water of the save being loaded (see Water.saved). Empty for a save from before there was water.
+func pending_water() -> PackedByteArray:
+	return _pending.get("water", PackedByteArray())
+
+
 ## True when the open world was loaded from a save, or is a dev scenario. The HUD skips the opening tutorial then.
 func is_continued() -> bool:
 	return _continued
@@ -212,6 +217,7 @@ func _gather(grid: Grid) -> Dictionary:
 		"version": VERSION,
 		"level": _level_of(grid),
 		"seed": grid.world_seed(),
+		"water": grid.water.saved() if grid.water != null else PackedByteArray(),
 		"stored": Inventory.stored(),
 		"speed": GameState.speed_index(),
 		"tips": GameState.tips_shown(),
