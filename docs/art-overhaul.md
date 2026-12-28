@@ -26,7 +26,7 @@ The ground has no picture. `assets/Shaders/yard_ground.gdshader` draws it from c
 
 - `3d6f43` is from the AAP-Splendor128 palette, which the new sprites use too. The others are in-between colours. The palette's bright green, `61a53f`, is the shaded side of the trees, so the grass is a little darker to keep them apart.
 - Each cell is one land. Slow noise picks it, and on the giant the edge of its back is dark as well. The noise is read by cell, not by screen position, so the lands lean the way the cells do.
-- The ground world ends with its last cells, so its edge has their shape.
+- The ground world is a rough circle of cells lying on the ground, so on the screen it is a slanted oval. It ends with its last cells, so its edge has their shape.
 - Where the lands meet, a few pixels mix. This hides the cells' corners.
 - To change it: the colours, `shaded_cells` and `edge_noise` are in `assets/Res/yard_ground.tres`. The size of the areas is `frequency` on the Yard node of each level.
 - Water is not in yet (#17). A raised version of the ground is kept as an idea in #184.
