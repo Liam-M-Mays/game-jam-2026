@@ -40,7 +40,7 @@ const STARTS_FULL := true
 @export var min_to_start : Dictionary[String, int] = {}
 @export var required_town_hall_level := 1
 @export var show_blueprint := true
-## The name the player sees. Empty uses the scene's file name, so stone_hut.tscn is "Stone Hut".
+## The name the player sees. Empty uses the scene's file name, so small_hut.tscn is "Small Hut".
 @export var building_name := ""
 @export var icon_texture : Texture2D
 @export_multiline var description := ""
@@ -169,7 +169,7 @@ func _update_blueprint(stage : int) -> void:
 func display_name() -> String:
 	return building_name if building_name != "" else name_from_path(scene_file_path)
 
-## The name a building gets from its scene file when it has no building_name, like "Stone Hut" for stone_hut.tscn.
+## The name a building gets from its scene file when it has no building_name, like "Small Hut" for small_hut.tscn.
 static func name_from_path(path : String) -> String:
 	return path.get_file().get_basename().trim_suffix("_build").capitalize()
 

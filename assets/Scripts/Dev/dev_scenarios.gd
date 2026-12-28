@@ -36,9 +36,9 @@ const GROUPS : Array[Dictionary] = [
 const VILLAGES : Array[Dictionary] = [
 	{"small_hut": 2},
 	{"small_hut": 4, "wood_pile": 1, "stone_pile": 1, "barn": 1, "farm": 2},
-	{"small_hut": 5, "stone_hut": 1, "wood_pile": 2, "stone_pile": 2, "barn": 1, "farm": 3, "lumberjack": 1, "miner": 1},
-	{"small_hut": 4, "stone_hut": 3, "wood_pile": 3, "stone_pile": 3, "barn": 1, "farm": 3, "silo": 1, "lumberjack": 2, "miner": 2},
-	{"small_hut": 4, "stone_hut": 5, "wood_pile": 4, "stone_pile": 4, "windmill": 1, "barn": 2, "farm": 8, "silo": 2, "lumberjack": 2, "miner": 2},
+	{"small_hut": 8, "wood_pile": 2, "stone_pile": 2, "barn": 1, "farm": 3, "lumberjack": 1, "miner": 1},
+	{"small_hut": 13, "wood_pile": 3, "stone_pile": 3, "barn": 1, "farm": 3, "silo": 1, "lumberjack": 2, "miner": 2},
+	{"small_hut": 19, "wood_pile": 4, "stone_pile": 4, "windmill": 1, "barn": 2, "farm": 8, "silo": 2, "lumberjack": 2, "miner": 2},
 ]
 ## How many meeples a village has at each Town Hall level: enough to have reached it, and homes for all of them.
 const VILLAGE_MEEPLES : Array[int] = [3, 5, 9, 14, 20]
@@ -46,7 +46,7 @@ const VILLAGE_MEEPLES : Array[int] = [3, 5, 9, 14, 20]
 const SCENARIOS : Array[Dictionary] = [
 	{"id": "hall1", "group": 0, "button": "1", "about": "Town Hall level 1: 2 huts and 3 meeples.", "level": GROUND, "hall": 1, "village": VILLAGES[0], "meeples": VILLAGE_MEEPLES[0], "food": 10},
 	{"id": "hall2", "group": 0, "button": "2", "about": "Town Hall level 2: piles, a barn with farms, 5 meeples.", "level": GROUND, "hall": 2, "village": VILLAGES[1], "meeples": VILLAGE_MEEPLES[1], "food": 10, "piles": 0.5},
-	{"id": "hall3", "group": 0, "button": "3", "about": "Town Hall level 3: a lumberjack, a miner, a stone hut, 9 meeples.", "level": GROUND, "hall": 3, "village": VILLAGES[2], "meeples": VILLAGE_MEEPLES[2], "food": 15, "piles": 0.5},
+	{"id": "hall3", "group": 0, "button": "3", "about": "Town Hall level 3: a lumberjack, a miner, 8 huts, 9 meeples.", "level": GROUND, "hall": 3, "village": VILLAGES[2], "meeples": VILLAGE_MEEPLES[2], "food": 15, "piles": 0.5},
 	{"id": "hall4", "group": 0, "button": "4", "about": "Town Hall level 4: a silo and more of everything, 14 meeples.", "level": GROUND, "hall": 4, "village": VILLAGES[3], "meeples": VILLAGE_MEEPLES[3], "food": "full", "piles": 0.5},
 	{"id": "hall5", "group": 0, "button": "5", "about": "Town Hall level 5: a windmill, 2 barns, 20 meeples.", "level": GROUND, "hall": 5, "village": VILLAGES[4], "meeples": VILLAGE_MEEPLES[4], "food": "full", "piles": 0.5},
 	{"id": "meeples500", "group": 1, "button": "500", "about": "500 meeples in a level 5 village.", "level": GROUND, "hall": 5, "village": VILLAGES[4], "meeples": 500, "food": "full", "piles": 1.0},
@@ -54,12 +54,12 @@ const SCENARIOS : Array[Dictionary] = [
 	{"id": "meeples2500", "group": 1, "button": "2,500", "about": "2,500 meeples in a level 5 village.", "level": GROUND, "hall": 5, "village": VILLAGES[4], "meeples": 2500, "food": "full", "piles": 1.0},
 	{"id": "meeples5000", "group": 1, "button": "5,000", "about": "5,000 meeples in a level 5 village.", "level": GROUND, "hall": 5, "village": VILLAGES[4], "meeples": 5000, "food": "full", "piles": 1.0},
 	{"id": "meeples10000", "group": 1, "button": "10,000", "about": "10,000 meeples in a level 5 village.", "level": GROUND, "hall": 5, "village": VILLAGES[4], "meeples": 10000, "food": "full", "piles": 1.0},
-	{"id": "everything", "group": 2, "button": "Every building", "about": "One of each building, finished, at Town Hall level 5.", "level": GROUND, "hall": 5,
-		"village": {"small_hut": 1, "stone_hut": 1, "wood_pile": 1, "stone_pile": 1, "lumberjack": 1, "miner": 1, "windmill": 1, "statue": 1, "barn": 1, "farm": 1, "silo": 1},
+	{"id": "everything", "group": 2, "button": "Every building", "about": "Every building, finished, at Town Hall level 5.", "level": GROUND, "hall": 5,
+		"village": {"small_hut": 4, "wood_pile": 1, "stone_pile": 1, "lumberjack": 1, "miner": 1, "windmill": 1, "statue": 1, "barn": 1, "farm": 1, "silo": 1},
 		"meeples": 5, "food": "full", "piles": 0.5},
 	{"id": "rich", "group": 2, "button": "Rich start", "about": "A new game with 500 wood, 500 stone and full food.", "level": GROUND, "hall": 1, "village": {}, "meeples": 1, "food": "full", "wood": 500, "stone": 500},
 	{"id": "foodcap", "group": 3, "button": "Food over the cap", "about": "60 food with room for 40, after a silo was removed (#157).", "level": GROUND, "hall": 4,
-		"village": {"small_hut": 4, "stone_hut": 3, "wood_pile": 1, "stone_pile": 1, "barn": 1, "farm": 3, "silo": 2}, "meeples": 14, "food": "full", "piles": 0.5, "remove_silo": true},
+		"village": {"small_hut": 13, "wood_pile": 1, "stone_pile": 1, "barn": 1, "farm": 3, "silo": 2}, "meeples": 14, "food": "full", "piles": 0.5, "remove_silo": true},
 	{"id": "crowded", "group": 3, "button": "Too few homes", "about": "30 meeples with homes for 4, as after removing huts (#158).", "level": GROUND, "hall": 2, "village": {"small_hut": 3}, "meeples": 30, "food": "full"},
 	{"id": "giant", "group": 4, "button": "Giant village", "about": "A Town Hall level 3 village on the giant.", "level": GIANT, "hall": 3, "village": VILLAGES[2], "meeples": VILLAGE_MEEPLES[2], "food": 15, "piles": 0.5},
 	{"id": "giant1000", "group": 4, "button": "Giant 1,000", "about": "1,000 meeples in a level 3 village on the giant.", "level": GIANT, "hall": 3, "village": VILLAGES[2], "meeples": 1000, "food": "full", "piles": 1.0},

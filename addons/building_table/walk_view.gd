@@ -7,8 +7,8 @@ extends Control
 ## the footprint's grid cells, and the fine cells inside them, two across and two down each grid cell (see
 ## WalkGrid).
 ## The fine cells are found the way WalkGrid does it, for a building whose first cell is grid cell (0, 0).
-## Each row of grid cells is 5 pixels right of the row above, so the fine cells of a lower row can sit up to
-## 1.5 pixels off its grid cells. Left-click or drag paints, right-click or drag clears. One stroke is one save.
+## Each row of grid cells is 5 pixels left of the row above, so the fine cells of a lower row can sit up to
+## 2 pixels off its grid cells. Left-click or drag paints, right-click or drag clears. One stroke is one save.
 
 ## A stroke ended and changed the walk area to [param cells].
 signal painted(cells : Array[Vector2i])
@@ -43,7 +43,7 @@ var _line_color := Color.WHITE
 ## row of grid cells finds its fine columns afresh from its first grid cell, by their centres.
 static func fine_cell(first : Vector2, entry : Vector2i) -> Vector2i:
 	var row := floori(entry.y / 2.0)
-	var cell_box := Rect2(first + Vector2(WalkGrid.CELL_SIZE.y, WalkGrid.CELL_SIZE.y) * row + WalkGrid.ORIGIN, WalkGrid.CELL_SIZE)
+	var cell_box := Rect2(first + Vector2(-Grid.ROW_LEAN, WalkGrid.CELL_SIZE.y) * row + WalkGrid.ORIGIN, WalkGrid.CELL_SIZE)
 	var corner := Vector2i(_first_centre(cell_box.position.x, WalkGrid.ORIGIN.x, WalkGrid.STEP.x),
 		_first_centre(cell_box.position.y, WalkGrid.ORIGIN.y, WalkGrid.STEP.y))
 	return corner + Vector2i(entry.x, entry.y - 2 * row)
@@ -79,7 +79,7 @@ func show_facts(facts, room : Vector2, cell : Color, block : Color, line : Color
 	_find_picture()
 	var art := _art_box()
 	_corner = art.position
-	# An even zoom puts every fine cell edge, 3.5 art pixels apart, on a whole screen pixel.
+	# An even zoom puts every fine cell edge, 4 by 2.5 art pixels apart, on a whole screen pixel.
 	_zoom = clampi(floori(minf(room.x / maxf(art.size.x, 1.0), room.y / maxf(art.size.y, 1.0))), 2, 16)
 	_zoom -= _zoom % 2
 	custom_minimum_size = art.size * _zoom
@@ -124,12 +124,12 @@ func _find_picture() -> void:
 	_picture_region = Rect2(frame.position + used.position, used.size)
 
 
-## The grid cells of the footprint, in art pixels from the first cell. Each row is 5 pixels right of the one above.
+## The grid cells of the footprint, in art pixels from the first cell. Each row is 5 pixels left of the one above.
 func _footprint_boxes() -> Array[Rect2]:
 	var boxes : Array[Rect2] = []
 	for row in _facts.depth:
 		for column in _facts.footprint:
-			var anchor := Vector2(WalkGrid.CELL_SIZE.x * column + WalkGrid.CELL_SIZE.y * row, WalkGrid.CELL_SIZE.y * row)
+			var anchor := Vector2(WalkGrid.CELL_SIZE.x * column - Grid.ROW_LEAN * row, WalkGrid.CELL_SIZE.y * row)
 			boxes.append(Rect2(anchor + WalkGrid.ORIGIN, WalkGrid.CELL_SIZE))
 	return boxes
 

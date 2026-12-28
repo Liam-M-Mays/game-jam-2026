@@ -9,8 +9,11 @@ extends RefCounted
 const BUILD_FRAME_SCRIPT := "res://assets/Scripts/Buildings/build_frame.gd"
 
 
-## How many stages [param root] has: build_frames, or every picture in the sheet when that is 0.
+## How many stages [param root] has: build_frames, or every picture in the sheet when that is 0. While its
+## construction pictures are not drawn, the list of costs says how many.
 static func stage_count(root : Node) -> int:
+	if root.get("stages_undrawn"):
+		return (root.get("frames") as Array).size()
 	var build_frames : int = root.get("build_frames")
 	return build_frames if build_frames > 0 else int(root.get("hframes"))
 
@@ -46,7 +49,8 @@ static func add_stage(root : Node) -> void:
 	var frame : Resource = last.duplicate() if last != null else load(BUILD_FRAME_SCRIPT).new()
 	frames.append(frame)
 	root.set("frames", frames)
-	root.set("build_frames", count + 1)
+	if not root.get("stages_undrawn"):
+		root.set("build_frames", count + 1)
 
 
 ## Takes the last stage away, and its cost. The building is finished one picture sooner.
@@ -58,7 +62,8 @@ static func remove_last_stage(root : Node) -> void:
 	while frames.size() > count - 1:
 		frames.pop_back()
 	root.set("frames", frames)
-	root.set("build_frames", count - 1)
+	if not root.get("stages_undrawn"):
+		root.set("build_frames", count - 1)
 
 
 ## Gives every stage the cost of the first stage. They share one frame afterwards, so the scene stays short.

@@ -55,7 +55,7 @@ static func set_in_menu(scene_path : String, on : bool) -> String:
 	return _write(MENU_SCRIPT, "\n".join(lines))
 
 
-## A file name for a building called [param building_name], like "stone_hut.tscn".
+## A file name for a building called [param building_name], like "small_hut.tscn".
 static func file_name_for(building_name : String) -> String:
 	return building_name.strip_edges().to_snake_case().validate_filename() + ".tscn"
 

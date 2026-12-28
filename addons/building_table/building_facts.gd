@@ -39,6 +39,8 @@ var description := ""
 var icon : Texture2D = null
 var in_menu := false
 var stages := 0
+## True while its construction pictures are not drawn yet: every stage shows the finished picture and a number (see Building).
+var stages_undrawn := false
 ## The cost of each stage, one dictionary per stage. A stage with no frame costs nothing.
 var stage_costs : Array[Dictionary] = []
 ## How many stages share each stage's frame resource, so editing one would change them all.
@@ -98,8 +100,8 @@ static func read(scene_path : String, root : Node, menu : bool, town_hall_levels
 	return facts
 
 
-## The name a building gets from its scene file when it has no building_name, like "Stone Hut" for
-## stone_hut.tscn. The same as Building.name_from_path in the game.
+## The name a building gets from its scene file when it has no building_name, like "Small Hut" for
+## small_hut.tscn. The same as Building.name_from_path in the game.
 static func name_from_file(scene_path : String) -> String:
 	return scene_path.get_file().get_basename().trim_suffix("_build").capitalize()
 
@@ -184,6 +186,8 @@ func warnings_about(topic : String) -> Array[String]:
 
 ## The picture in the sheet that [param stage] shows. Stage 0 is the first one built.
 func stage_frame(stage : int) -> int:
+	if stages_undrawn:
+		return 0
 	return stages - 1 - stage if reverse_frames else stage
 
 
@@ -221,8 +225,9 @@ func _read(root : Node, town_hall_levels : int) -> void:
 	show_blueprint = root.get("show_blueprint")
 	min_to_start.assign(root.get("min_to_start"))
 	var build_frames : int = root.get("build_frames")
-	stages = build_frames if build_frames > 0 else hframes
 	var frames : Array = root.get("frames")
+	stages_undrawn = root.get("stages_undrawn")
+	stages = frames.size() if stages_undrawn else (build_frames if build_frames > 0 else hframes)
 	for stage in stages:
 		var frame : Resource = frames[stage] if stage < frames.size() else null
 		var cost : Dictionary = frame.get("costs") if frame != null else {}
@@ -257,7 +262,7 @@ func _warn(frames : Array, town_hall_levels : int) -> void:
 		var width := int(region_rect.size.x) if region_enabled else texture.get_width()
 		if width % hframes != 0:
 			_add(ABOUT_SHEET, "The sheet is %d px wide, which does not split into %d pictures." % [width, hframes])
-	if stages > hframes:
+	if stages > hframes and not stages_undrawn:
 		_add(ABOUT_SHEET, "It has %d stages but the sheet has only %d pictures." % [stages, hframes])
 	if frames.size() > stages:
 		_add(ABOUT_STAGES, "It has %d stage costs but only %d stages. The extra costs are never paid." % [frames.size(), stages])

@@ -68,6 +68,10 @@ func _screen(rect : Rect2) -> Rect2:
 
 ## What picture [param index] is for: a short label, a sentence, and its colour.
 func _role(index : int) -> Dictionary:
+	if _facts.stages_undrawn:
+		if index == 0:
+			return {"short": "all", "long": "every stage, until its pictures are drawn", "color": STAGE_COLOR}
+		return {"short": "", "long": "not used", "color": UNUSED_COLOR}
 	for stage in _facts.stages:
 		if _facts.stage_frame(stage) == index:
 			var finished := " (finished)" if stage == _facts.stages - 1 else ""

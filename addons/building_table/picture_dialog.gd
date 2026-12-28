@@ -251,7 +251,11 @@ func _use() -> void:
 			cut.atlas = sheet
 			cut.region = part
 			texture = cut
-	picked.emit(_path, func(root : Node) -> void: root.set("texture", texture))
+	# A tree or rock with several looks draws from those, so one picked picture takes their place.
+	picked.emit(_path, func(root : Node) -> void:
+		root.set("texture", texture)
+		if "looks" in root:
+			root.set("looks", [] as Array[Texture2D]))
 
 
 func _label(text : String, tip : String) -> Label:

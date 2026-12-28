@@ -56,6 +56,18 @@ func test_a_shared_stage_cost_changes_for_every_stage_until_one_gets_its_own() -
 	root.free()
 
 
+func test_a_building_without_stage_pictures_counts_its_costs_as_stages() -> void:
+	var root : Building = load("res://assets/Scenes/Buildings/small_hut.tscn").instantiate()
+	check(root.stages_undrawn, "the small hut has no construction pictures yet")
+	var before := root.last_stage()
+	Edits.add_stage(root)
+	check_eq([root.last_stage(), Edits.stage_count(root)], [before + 1, before + 2], "an added stage")
+	Edits.remove_last_stage(root)
+	check_eq(root.last_stage(), before, "taken away again")
+	check_eq(root.build_frames, 0, "the sheet's own count is left alone")
+	root.free()
+
+
 func test_the_tabs_list_the_values_only_a_kind_of_building_has() -> void:
 	var road = _facts_of("res://assets/Scenes/Buildings/dirt_path.tscn")
 	check_eq(_special_names(road), ["speed", "prefer", "tint"], "a road's own values")
@@ -84,7 +96,7 @@ func test_the_walk_area_tab_blocks_the_fine_cells_the_game_blocks() -> void:
 	# Seven rows in a row cover every way a row's fine cells can sit against its grid cells.
 	for y in range(1, 8):
 		for x in [1, 4]:
-			var first := Vector2(7 * x + 5 * y, 5 * y)
+			var first := Vector2(Grid.CELL_STEP.x * x - Grid.ROW_LEAN * y, Grid.CELL_STEP.y * y)
 			root.cells.assign([Cell.new(first, null)])
 			var want : Array[Vector2i] = walk._area_ids(root)
 			var got : Array[Vector2i] = []

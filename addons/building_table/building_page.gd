@@ -163,7 +163,7 @@ func _fill_picker() -> void:
 func _layout_of(facts) -> String:
 	if facts == null:
 		return "none"
-	return str([facts.path, facts.stages, _kinds(), facts.texture, facts.icon, facts.hframes, facts.vframes,
+	return str([facts.path, facts.stages, facts.stages_undrawn, _kinds(), facts.texture, facts.icon, facts.hframes, facts.vframes,
 		facts.region_enabled, facts.region_rect, facts.tint, facts.reverse_frames, facts.stage_shared, facts.is_storage, facts.holds,
 		facts.min_to_start.keys(), facts.meeples_required.size(), facts.unused, _special_layout(facts),
 		facts.footprint, facts.depth, facts.offset, facts.centered])
@@ -386,6 +386,12 @@ func _sheet_part() -> Control:
 	box.add_child(grid)
 	_number(grid, "Pictures across", "hframes", 1, 256, func() -> int: return _facts.hframes,
 		"How many pictures are side by side in the sheet. Each stage, fill or level uses one.")
+	var undrawn := CheckBox.new()
+	undrawn.text = "Stage pictures not drawn yet"
+	undrawn.tooltip_text = "While it is built it shows the finished picture, faded, with the number of stages left. Turn it off once the sheet has a picture for every stage."
+	undrawn.toggled.connect(func(on : bool) -> void: _save_check(undrawn.text, "stages_undrawn", on))
+	_bind(undrawn, "stages_undrawn", func() -> bool: return _facts.stages_undrawn)
+	grid.add_child(undrawn)
 	var reverse := CheckBox.new()
 	reverse.text = "Stages run right to left"
 	reverse.tooltip_text = "Stage 1 is the right-most stage picture, and the finished building the left-most."
@@ -427,9 +433,12 @@ func _stages_part() -> Control:
 	add.text = "Add stage"
 	add.icon = _icon(&"Add")
 	var spare : int = _facts.hframes * maxi(_facts.vframes, 1) - _facts.stages
-	add.disabled = spare < 1
+	# With no construction pictures, a stage needs no picture of its own.
+	add.disabled = spare < 1 and not _facts.stages_undrawn
 	add.tooltip_text = "Add a stage at the end, costing what the last stage costs. It uses the next picture in the sheet." if spare > 0 else "The sheet has no spare picture. Raise \"Pictures across\" first, or pick a wider sheet."
-	if _facts.is_storage or _facts.is_town_hall:
+	if _facts.stages_undrawn:
+		add.tooltip_text = "Add a stage at the end, costing what the last stage costs. Its picture is not drawn yet, so it shows a number."
+	elif _facts.is_storage or _facts.is_town_hall:
 		add.tooltip_text += " It takes the first %s picture." % ("fill" if _facts.is_storage else "Town Hall level")
 	add.pressed.connect(func() -> void: _save("Added stage %d" % (_facts.stages + 1), func(root : Node) -> void: Edits.add_stage(root)))
 	bar.add_child(add)

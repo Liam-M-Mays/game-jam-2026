@@ -13,7 +13,7 @@ class_name ScenarioTools
 
 ## The order buildings are placed in, nearest the Town Hall first. Barns come first, as they need the most room.
 ## The statue comes late, so its tall picture does not hide the village. Farms and silos go last, around a barn.
-const PLACE_ORDER : Array[String] = ["barn", "windmill", "stone_hut", "lumberjack", "miner", "small_hut",
+const PLACE_ORDER : Array[String] = ["barn", "windmill", "lumberjack", "miner", "small_hut",
 		"wood_pile", "stone_pile", "statue", "farm", "silo"]
 ## How far from the Town Hall, in cells, buildings may go.
 const SEARCH_CELLS := 40
