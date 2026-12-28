@@ -96,8 +96,10 @@ static func pile_under_mouse(tree : SceneTree) -> Storage:
 static func _under_mouse(tree : SceneTree, group : StringName) -> Building:
 	var best : Building = null
 	for site : Building in tree.get_nodes_in_group(group):
-		# A building coming down that is down to nothing is drawn see-through, so it does not count.
-		if not site.is_visible_in_tree() or site.self_modulate.a <= 0.0 or not site.is_pixel_opaque(site.get_local_mouse_position()):
+		# A building coming down that is down to nothing is drawn see-through, so it does not count. A new site with
+		# nothing built yet is see-through too, but its blueprint shows, so it does count.
+		var gone := site.is_coming_down() and site.self_modulate.a <= 0.0
+		if gone or not site.is_visible_in_tree() or not site.is_pixel_opaque(site.get_local_mouse_position()):
 			continue
 		if best == null or _in_front(site, best):
 			best = site
