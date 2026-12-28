@@ -143,3 +143,12 @@ func test_idle_builders_work_past_the_cap_until_a_new_site_needs_them() -> void:
 	JobSystem.reset()
 	for meeple in meeples:
 		meeple.free_item()
+
+
+func test_a_new_site_is_under_the_mouse_before_anything_is_built() -> void:
+	await _set_up(0, 0)
+	var site := _start(HUT_SCENE, Vector2i(3, 3))
+	check_eq(site.built_stage(), Building.EMPTY_STAGE, "nothing is built yet")
+	# The world moves so the site's middle is where the mouse is.
+	_world.position += site.get_global_mouse_position() - site.to_global(site.get_rect().get_center())
+	check(ConstructionTooltip.site_under_mouse(tree) == site, "its tooltip shows and a right click pauses it")
