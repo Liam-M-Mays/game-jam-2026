@@ -14,6 +14,8 @@ const WANDER_JITTER := Vector2(12, 6)
 const FEET_OFFSET := Vector2(0, 1)
 ## How fast it moves over to the right of its way, or to its own spot as it stands, in Grid's space a second.
 const LANE_SPEED := 60.0
+## From the middle of a cell to where a meeple is drawn with its feet on the middle of the road there.
+const ROAD_MIDDLE := Vector2(-5, -10)
 ## A straight way over open ground alone.
 const ON_GRASS : PackedByteArray = [WalkGrid.OPEN]
 const TOPPLE_REBOUND := 0.2
@@ -197,8 +199,11 @@ func _clear_path() -> void:
 ## Moves to the right-hand side of the way it now walks.
 func _turn() -> void:
 	var ahead := (_path[_path_i] if _path_i < _path.size() else _target) - position
-	if ahead.length_squared() > 1.0:
-		_lane_goal = Vector2(-ahead.y, ahead.x).normalized() * _keep_right
+	if ahead.length_squared() <= 1.0:
+		return
+	_lane_goal = Vector2(-ahead.y, ahead.x).normalized() * _keep_right
+	if _path_i < _path.size() and _path_ground[_path_i] >= WalkGrid.ROAD:
+		_lane_goal = _lane_goal * _look.road_share + ROAD_MIDDLE
 
 ## Grid calls this when this meeple's turn in the route queue comes. One that got there walking
 ## straight meanwhile needs none. Returns true when it searched for a route.

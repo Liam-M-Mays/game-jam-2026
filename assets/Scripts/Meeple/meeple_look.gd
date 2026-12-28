@@ -18,9 +18,11 @@ const OUTLINE_SHADER := preload("res://assets/Shaders/outline.gdshader")
 @export var wander_ring := 2
 @export var building_hop_chance := 0.15
 ## How far to the right of its way a meeple walks, in Grid's space (10 is one art pixel), so two that meet pass each other.
-@export var keep_right := 8.0
+@export var keep_right := 6.0
+## The share of that distance it keeps on a road, so its feet stay on the road.
+@export_range(0.0, 1.0, 0.05) var road_share := 0.5
 ## Each meeple walks up to this much further right, and stands up to this far from its spot, so a group spreads out.
-@export var spread := 10.0
+@export var spread := 8.0
 @export var topple_time := 0.45
 @export var corpse_linger := 0.6
 @export var fade_time := 0.8
