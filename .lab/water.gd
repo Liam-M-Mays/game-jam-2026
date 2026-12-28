@@ -82,12 +82,10 @@ func grow() -> void:
 
 func put(path : String, at : Vector2i) -> Building:
 	var b : Building = load("res://assets/Scenes/Buildings/%s.tscn" % path).instantiate()
-	var cells : Array[Cell] = []
-	for i in b.footprint:
-		var c := grid.cell_at_coords(at + Vector2i(i, 0))
-		if c == null or c.occupant is Building: b.free(); return null
+	for c in grid.cells_under(grid.to_global(grid.cell_at_coords(at).position), b.footprint, b.footprint_depth):
 		if c.occupant is Standing: grid.remove(grid.wake(c.occupant))
-		cells.append(c)
+	var cells := grid._free_cells(at, b.footprint, b.footprint_depth)
+	if cells.is_empty(): b.free(); return null
 	grid.place(b, cells)
 	b.complete()
 	return b
@@ -140,7 +138,7 @@ func _ready() -> void:
 	for i in 5: put("small_hut", home + Vector2i(-7 + i, 4)); put("small_hut", home + Vector2i(-7 + i, 5))
 	put("lumberjack", home + Vector2i(-6, -4)); put("miner", home + Vector2i(-9, 0))
 	var barn := put("barn", home + Vector2i(-11, -6))
-	if barn: for o in [Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)]: put("farm", home + Vector2i(-11, -6) + o).frame = 4
+	if barn: for o in [Vector2i(-1, 1), Vector2i(-1, 2), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]: put("farm", home + Vector2i(-11, -6) + o).frame = 4
 	for i in 45: await get_tree().process_frame
 	get_tree().paused = true
 	for item in grid._hovered: if item.node != null: item.node._set_hovered(false)
