@@ -15,6 +15,21 @@ The new art is drawn for a different cell, so the grid changed with it.
 
 The numbers are `CELL_STEP` and `ROW_LEAN` in `assets/Scripts/Env/grid.gd`.
 
+## The ground
+
+The ground has no picture. `assets/Shaders/yard_ground.gdshader` draws it from code, in two lands:
+
+| Land | What grows there | Colours |
+|---|---|---|
+| Light | Small trees and rocks | `61a53f`, and `5a993a` for the shaded cells |
+| Dark | Big trees and rocks | `3d6f43`, and `37653d` for the shaded cells |
+
+- `61a53f` and `3d6f43` are from the AAP-Splendor128 palette, which the new sprites use too. The two shades are in-between colours, because the palette has none that close.
+- Each cell is one land. Slow noise picks it, and on the giant the edge of its back is dark as well.
+- Where the lands meet, a few pixels mix. This hides the cells' corners.
+- To change it: the colours, `shaded_cells` and `edge_noise` are in `assets/Res/yard_ground.tres`. The size of the areas is `frequency` on the Yard node of each level.
+- Water is not in yet (#17). A raised version of the ground is kept as an idea in #184.
+
 ## Replaced
 
 | In the game | New file in `assets/Art/` | Construction stages |

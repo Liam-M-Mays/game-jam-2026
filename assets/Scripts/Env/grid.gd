@@ -56,6 +56,9 @@ const PATH_BACKLOG := 30
 const BUSY_PATH_BUDGET_MS := 6.0
 ## The side of a bucket of trees, rocks and bushes, in cells. See AreaIndex.
 const STANDING_AREA_CELLS := 4
+## Where dark and light land are on the spawn curves of trees, rocks and bushes. The big ones grow at the low end, the small ones at the high end.
+const DARK_LAND := 0.15
+const LIGHT_LAND := 0.85
 
 class Spawnable:
 	var scene : PackedScene
@@ -77,6 +80,8 @@ var _cells : Array[Array] = []
 var _cell_scale : Vector2
 var _cell_offset : Vector2
 var _edge_distance := {}
+## One byte for each spot of the grid, row by row: 1 is dark land, 0 light. Empty when the ground is not a YardGround.
+var _dark := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
 var _spawnables : Array[Spawnable] = []
 var _spots : Array = []
@@ -514,7 +519,7 @@ func _add_cell(x : int, y : int) -> void:
 
 ## Makes a round world of about `world_cells` cells, with an uneven edge. The test is on the cell numbers
 ## only, so it stays fast at any size. Each cell gets the shade of the ground in place of its distance to
-## the edge, so the spawn curves put the big trees and rocks in the dark areas and the small ones in the light.
+## the edge, and is dark or light land by it (see YardGround).
 func _build_round_world() -> void:
 	var radius := sqrt(world_cells * CELL_AREA / PI)
 	var noise := FastNoiseLite.new()
@@ -530,16 +535,22 @@ func _build_round_world() -> void:
 	var middle := Vector2(reach, reach)
 	var width := float(CELL_STEP.x)
 	grid_size = maxi(rows, ceili((middle.x + reach + ROW_LEAN * rows) / width) + 1)
+	_dark.resize(grid_size * grid_size)
 	for x in range(grid_size):
 		var column : Array = []
 		column.resize(grid_size)
 		_cells.append(column)
 	for y in range(rows):
 		for x in range(maxi(floori((middle.x - reach + ROW_LEAN * y) / width), 0), mini(ceili((middle.x + reach + ROW_LEAN * y) / width), grid_size)):
-			var offset := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y) - middle
+			var spot := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y)
+			# Spots just off the world get their land too, as the ground reaches a little past the last cells.
+			var shade := round_ground.shade_at(spot)
+			_dark[x + y * grid_size] = 1 if shade < round_ground.dark_below else 0
+			var offset := spot - middle
 			var distance := offset.length()
 			if distance < inner or distance < edge[posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)]:
 				_add_cell(x, y)
+				_edge_distance[Vector2i(x, y)] = shade
 	_round_middle = middle * _cell_scale
 	_round_radius = radius * _cell_scale.x
 	round_ground.global_position = to_global(_round_middle).round()
@@ -547,9 +558,8 @@ func _build_round_world() -> void:
 	for i in range(EDGE_POINTS):
 		var point := middle + Vector2.from_angle(TAU * i / EDGE_POINTS) * edge[i]
 		outline.append(to_global(point * _cell_scale) - round_ground.global_position)
-	round_ground.generate_round(_rng.seed, outline)
-	for cell : Cell in _coords_of:
-		_edge_distance[_coords_of[cell]] = round_ground.shade_at(to_global(cell.position))
+	round_ground.set_outline(outline)
+	round_ground.show_lands(_dark, grid_size, self)
 	_amount_scale = _coords_of.size() / float(GIANT_CELLS)
 
 func _cell_position(x : int, y : int) -> Vector2:
@@ -662,10 +672,20 @@ func _seed_world() -> void:
 	else:
 		_rng.randomize()
 	print("World seed: ", _rng.seed)
+	if round_ground != null:
+		round_ground.start(_rng.seed)
 	if ground_sprites.is_empty() or not ground_sprites[0] is YardGround:
 		return
+	# On the giant the land is darker towards the edge of its back.
 	var yard : YardGround = ground_sprites[0]
-	yard.generate(_rng.seed, _is_ground)
+	yard.start(_rng.seed)
+	_dark.resize(grid_size * grid_size)
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var spot := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y)
+			var shade := yard.shade_at(spot, _edge_distance.get(Vector2i(x, y), 0.0))
+			_dark[x + y * grid_size] = 1 if shade < yard.dark_below else 0
+	yard.show_lands(_dark, grid_size, self)
 
 func _generate_resources() -> void:
 	_spawnables = _load_spawnables()
@@ -894,10 +914,16 @@ func _standing_under_mouse() -> Array[Standing]:
 				found.append(item)
 	return found
 
+## Where the cell at `coords` is on the spawn curves: dark or light land, or how far it is from the edge without a YardGround.
+func _land_at(coords : Vector2i) -> float:
+	if _dark.is_empty():
+		return _edge_distance[coords]
+	return DARK_LAND if _dark[coords.x + coords.y * grid_size] == 1 else LIGHT_LAND
+
 func _spawn_weight(s : Spawnable, coords : Vector2i) -> float:
 	var weight := 1.0
 	if s.curve != null:
-		weight *= maxf(s.curve.sample(_edge_distance[coords]), 0.0)
+		weight *= maxf(s.curve.sample(_land_at(coords)), 0.0)
 	if s.cluster_bonus != 0.0:
 		weight *= maxf(1.0 + s.cluster_bonus * _matching_neighbours(s, coords), 0.0)
 	return weight

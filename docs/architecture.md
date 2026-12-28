@@ -144,7 +144,7 @@ flowchart TD
     head["Head, EyeBlack (Giant_step.gd), Left Eye, Right Eye (Blink.gd)"]
     arms["Arm Foreground, Arm Background (Giant_arm_step.gd)"]
     torso["Torso sprite"]
-    yard["Yard: procedural ground (yard_ground.gd)"]
+    yard["Yard: light and dark land, a tone a cell (yard_ground.gd)"]
     camera["Camera2D (giant_camera.gd)"]
     back["Back: y-sorted container"]
     grid["Grid (grid.gd)"]
@@ -196,7 +196,7 @@ flowchart TD
     world["World: y-sorted container, scale 0.1"]
     grid["Grid (grid.gd), world_cells = 100,000"]
     buildSystem["BuildSystem (build_system.gd)"]
-    yard["Yard: noise for the round world (yard_ground.gd)"]
+    yard["Yard: which cells are light or dark land (yard_ground.gd)"]
     shape["Yard: Polygon2D in the world's shape, drawn with yard_ground.gdshader"]
     camera["Camera2D (ground_camera.gd): view held inside the world"]
     hud["HUD: instance of hud.tscn"]
@@ -972,11 +972,11 @@ classDiagram
         +crumble_points: Array[Node2D]
     }
     class YardGround {
-        +preset, frequency, preview_seed
-        +generate(world_seed, is_ground)
-        +generate_round(world_seed, outline)
-        +shade_at(world_pos): float
-        +band_at(world_pos)  (unused)
+        +frequency, noise_strength, dark_below
+        +start(world_seed)
+        +shade_at(spot, depth): float
+        +show_lands(dark, width, grid)
+        +set_outline(outline)
     }
     class MenuMeepleSpawner {
         +front_layer: Node2D

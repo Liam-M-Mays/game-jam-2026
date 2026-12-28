@@ -1,23 +1,18 @@
 shader_type canvas_item;
+// The ground: every grid cell is light or dark land, in one flat colour, and some cells are a little darker.
+// YardGround gives it `lands`, a picture with one pixel a cell: 0 is light land, anything else dark.
 
-uniform sampler2D noise_tex : repeat_enable, filter_linear;
-uniform sampler2D edge_tex : filter_nearest, hint_default_white;
-uniform sampler2D streak_tex : repeat_enable, filter_nearest, hint_default_white;
-uniform vec2 edge_origin = vec2(0.0);
-uniform vec3 dark_color : source_color = vec3(0.3686, 0.5765, 0.3647);
-uniform vec3 base_color : source_color = vec3(0.3922, 0.6, 0.3843);
-uniform vec3 light_color : source_color = vec3(0.4353, 0.6431, 0.4235);
-uniform float dark_below : hint_range(0.0, 1.0) = 0.42;
-uniform float light_above : hint_range(0.0, 1.0) = 0.6;
-uniform float noise_strength : hint_range(0.0, 1.5) = 0.85;
-uniform float streak_strength : hint_range(0.0, 1.5) = 0.5;
-uniform vec2 streak_mask_offset = vec2(317.0, 211.0);
-uniform float edge_curve : hint_range(0.2, 1.5) = 0.6;
-uniform bool use_edge = false;
-uniform float row_shift = 1.0;
-// Art pixels per noise texel. Above 1 a smaller texture covers a big world, blended between its texels.
-// At 1, on the giant, every lookup lands on a texel's centre, so the blend changes nothing there.
-uniform float noise_scale = 1.0;
+uniform sampler2D lands : filter_nearest, repeat_disable, hint_default_black;
+// Where the grid's cell (0, 0) is, in this ground's art pixels.
+uniform vec2 grid_origin = vec2(0.0);
+uniform vec3 light_color : source_color = vec3(0.3804, 0.6471, 0.2471);
+uniform vec3 light_shade : source_color = vec3(0.3529, 0.6, 0.2275);
+uniform vec3 dark_color : source_color = vec3(0.2392, 0.4353, 0.2627);
+uniform vec3 dark_shade : source_color = vec3(0.2157, 0.3961, 0.2392);
+// The share of cells drawn in the darker shade of their land.
+uniform float shaded_cells : hint_range(0.0, 1.0) = 0.42;
+// How far the two lands mix where they meet, in art pixels to the side and up or down.
+uniform ivec2 edge_noise = ivec2(2, 1);
 
 instance uniform vec2 yard_origin = vec2(0.0);
 
@@ -28,21 +23,28 @@ void vertex() {
 	yard_pos = VERTEX * world_scale + yard_origin;
 }
 
+// A number from 0 to 1 that is always the same for the same spot and `k`.
+float random(ivec2 at, int k) {
+	uint h = uint(at.x + 32768) * 374761393u + uint(at.y + 32768) * 668265263u + uint(k) * 2246822519u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	return float((h ^ (h >> 16u)) & 65535u) / 65535.0;
+}
+
+// The cell an art pixel is in. Cells are 8 by 5 and each row starts 5 further left, as in Grid.CELL_STEP and ROW_LEAN.
+ivec2 cell_at(ivec2 pixel) {
+	return ivec2(floor((vec2(float(pixel.x + pixel.y), float(pixel.y)) + vec2(5.0, 3.0)) / vec2(8.0, 5.0) + 0.0001));
+}
+
+bool is_dark(ivec2 cell) {
+	return texelFetch(lands, clamp(cell, ivec2(0), textureSize(lands, 0) - 1), 0).r > 0.0;
+}
+
 void fragment() {
-	vec2 cell = floor(yard_pos + 0.0001);
-	vec2 sheared = vec2(cell.x - floor(cell.y * row_shift), cell.y);
-	vec2 noise_size = vec2(textureSize(noise_tex, 0));
-	vec2 edge_size = vec2(textureSize(edge_tex, 0));
-	vec2 noise_uv = (sheared / noise_scale + 0.5 + noise_size * 0.5) / noise_size;
-	float noise_value = texture(noise_tex, noise_uv).r;
-	float edge = texture(edge_tex, (cell - edge_origin + 0.5) / edge_size).r;
-	float depth = use_edge ? pow(edge, edge_curve) : 0.5;
-	float calm = use_edge ? 1.0 - smoothstep(0.6, 1.0, depth) : 1.0;
-	float value = depth + (noise_value - 0.5) * noise_strength * calm;
-	if (use_edge) {
-		float streak_mask = smoothstep(0.55, 0.75, texture(noise_tex, noise_uv + streak_mask_offset / noise_size).r);
-		vec2 streak_uv = (cell + 0.5 + noise_size * 0.5) / noise_size;
-		value += (texture(streak_tex, streak_uv).r - 0.5) * streak_strength * streak_mask * calm;
-	}
-	COLOR.rgb = value < dark_below ? dark_color : (value > light_above ? light_color : base_color);
+	ivec2 pixel = ivec2(floor(yard_pos + 0.0001)) - ivec2(round(grid_origin));
+	bool shaded = random(cell_at(pixel), 0) < shaded_cells;
+	// Each pixel looks at a spot near it, so where two lands meet the edge is rough and hides the cells' corners.
+	vec2 reach = vec2(edge_noise);
+	vec2 step_to = floor(vec2(random(pixel, 1), random(pixel, 2)) * (reach * 2.0 + 0.999)) - reach;
+	bool dark = is_dark(cell_at(pixel + ivec2(step_to)));
+	COLOR.rgb = dark ? (shaded ? dark_shade : dark_color) : (shaded ? light_shade : light_color);
 }

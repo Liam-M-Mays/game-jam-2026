@@ -28,8 +28,6 @@ grid = NodePath("../Grid")
 z_index = -5
 material = ExtResource("5_yard")
 script = ExtResource("6_yardscript")
-preset = 0
-frequency = 0.006
 
 [node name="Yard" type="Polygon2D" parent="Yard"]
 material = ExtResource("5_yard")
