@@ -5,7 +5,7 @@ class_name Cell
 const HIGHLIGHT_COLOR := Color(0.4, 0.4, 0.4)
 
 var position : Vector2
-## A GridObject, or the Standing of a tree, rock or bush.
+## A GridObject, the Standing of a tree, rock or bush, or the grid's Water.
 var occupant : Object = null
 ## The barn that keeps this cell for its farms and silos, a building being moved that keeps its old spot, or null.
 var kept_for : Object = null

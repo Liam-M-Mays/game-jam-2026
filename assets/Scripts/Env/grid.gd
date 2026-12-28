@@ -40,8 +40,20 @@ const ROW_LEAN := 5
 @export_range(0.0, 0.5) var edge_wobble := 0.08
 ## The ground of a round world. It moves to the middle of the world and takes its shape.
 @export var round_ground : YardGround
+@export_group("Water")
+## How many rivers a round world has. The first crosses it and the others join it. Each has a side stream.
+@export_range(0, 6) var rivers := 0
+## About how wide a river is, in cells.
+@export_range(1.0, 12.0, 0.5) var river_width := 3.5
+## The share of a round world that is lakes and ponds.
+@export_range(0.0, 0.3, 0.005) var lake_share := 0.0
+## How fast meeples wade through water, as a share of their speed on open ground. It is the cost too, as with buildings.
+@export_range(0.05, 1.0, 0.05) var water_speed := 0.3
 @export_group("")
 
+## A new village starts at least this many cells from water, and with some water no further than WATER_IN_REACH.
+const WATER_CLEARANCE := 8
+const WATER_IN_REACH := 26
 const SPAWN_ATTEMPTS := 100
 ## How many cells right of a building a tree or rock can be and still reach under its art.
 const PIN_REACH := 4
@@ -83,6 +95,8 @@ var _cell_offset : Vector2
 var _edge_distance := {}
 ## The YardGround.Land of each spot of the grid, row by row. Empty when the ground is not a YardGround.
 var _lands := PackedByteArray()
+## The rivers and lakes, on each of whose cells it stands as the occupant. Null in a world with none.
+var water : Water
 var _rng := RandomNumberGenerator.new()
 var _spawnables : Array[Spawnable] = []
 var _spots : Array = []
@@ -143,6 +157,7 @@ func _ready() -> void:
 	if world_cells > 0:
 		_seed_world()
 		_build_round_world()
+		_make_water(loading)
 	else:
 		_build_cells()
 		_compute_edge_distance()
@@ -527,6 +542,20 @@ func _build_walk() -> void:
 	var all : Array[Vector2i] = []
 	all.assign(_coords_of.values())
 	walk.build(all, grid_size, _cell_scale, building_speed)
+	if water != null:
+		walk.add_water(water.cells, water_speed)
+
+## Makes the water of a round world, or puts back the water of the save being loaded, and lets nothing else on its cells.
+func _make_water(loading : bool) -> void:
+	water = Water.new()
+	if loading:
+		water.restore(SaveGame.pending_water(), grid_size)
+	else:
+		water.make(_lands, grid_size, _rng.seed, rivers, river_width, lake_share)
+	for cell : Cell in _coords_of:
+		if water.is_wet(_coords_of[cell]):
+			cell.occupant = water
+	round_ground.show_water(water.cells, grid_size)
 
 func _build_cells() -> void:
 	for x in range(grid_size):
@@ -685,13 +714,19 @@ func _place_start_building() -> void:
 			return
 	building.free()
 
-## The lightest cell in the inner half of a round world, which is the middle of a light area.
+## The lightest cell in the inner half of a round world, which is the middle of a light area. It is off the water, but
+## with some in reach where the world has any.
 func _middle_of_light_area() -> Vector2i:
+	var best := _lightest_cell(true)
+	return best if best != Vector2i.ZERO else _lightest_cell(false)
+
+func _lightest_cell(by_water : bool) -> Vector2i:
 	var best := Vector2i.ZERO
 	var best_shade := -INF
 	for coords : Vector2i in _edge_distance:
 		var shade : float = _edge_distance[coords]
-		if shade > best_shade and Vector2(coords - _round_middle).length() < _round_radius * 0.5:
+		if shade > best_shade and Vector2(coords - _round_middle).length() < _round_radius * 0.5 \
+				and not water.is_near(coords, WATER_CLEARANCE) and (not by_water or water.is_near(coords, WATER_IN_REACH)):
 			best = coords
 			best_shade = shade
 	return best

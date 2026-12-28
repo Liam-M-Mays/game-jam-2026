@@ -42,6 +42,11 @@ func show_lands(lands : PackedByteArray, width : int, grid : Node2D) -> void:
 	material = map
 	$Yard.material = map
 
+## Draws the water `cells` (see Water.cells) over the lands, `width` cells wide. Call it after `show_lands`.
+func show_water(cells : PackedByteArray, width : int) -> void:
+	var picture := Image.create_from_data(width, cells.size() / width, false, Image.FORMAT_R8, cells)
+	(material as ShaderMaterial).set_shader_parameter("water", ImageTexture.create_from_image(picture))
+
 ## Gives a round world room to be drawn: `outline` goes round all its cells, in art pixels around this node,
 ## which sits in the middle of the world. The child Yard, a polygon, takes that shape, and the shader draws only the cells.
 func set_outline(outline : PackedVector2Array) -> void:

@@ -18,6 +18,8 @@ scale = Vector2(0.1, 0.1)
 
 [node name="Grid" parent="World" node_paths=PackedStringArray("round_ground") instance=ExtResource("2_grid")]
 world_cells = 100000
+rivers = 2
+lake_share = 0.03
 round_ground = NodePath("../../Yard")
 
 [node name="BuildSystem" type="Node2D" parent="World" node_paths=PackedStringArray("grid")]
