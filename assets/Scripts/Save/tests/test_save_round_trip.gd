@@ -90,12 +90,13 @@ func _build_village(grid : Grid) -> void:
 	grid.place(barn, _barn_spot(grid, barn))
 	barn.restore_plot_area()
 	barn.complete()
+	barn.set_crop(Farm.Crop.BERRIES)
 	var farm : Farm = FARM.instantiate()
 	var plot : Array[Cell] = [barn.plot_area()[0]]
 	grid.place(farm, plot)
 	farm.join_barn_at(plot)
 	farm.complete()
-	farm.restore_growth({"growing": true, "growth": 1, "timer": 2.5})
+	farm.restore_growth({"growing": true, "growth": 6, "timer": 2.5, "picking": true})
 	var items := grid.all_standing()
 	items[0].wobbles = 1
 	grid.wake(items[1]).mark_for_clearing()

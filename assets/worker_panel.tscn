@@ -13,7 +13,9 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[node name="WorkerPanel" type="PanelContainer" node_paths=PackedStringArray("title", "note_label", "count_label", "remove_button", "add_button", "arrows", "remove_building_button", "move_button", "confirm_row", "confirm_label", "confirm_button", "keep_button")]
+[sub_resource type="ButtonGroup" id="ButtonGroup_crop"]
+
+[node name="WorkerPanel" type="PanelContainer" node_paths=PackedStringArray("title", "note_label", "count_label", "remove_button", "add_button", "arrows", "remove_building_button", "move_button", "confirm_row", "confirm_label", "confirm_button", "keep_button", "crop_row", "wheat_button", "berries_button", "harvest_button")]
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
@@ -39,6 +41,10 @@ confirm_row = NodePath("Rows/Confirm")
 confirm_label = NodePath("Rows/Confirm/Question")
 confirm_button = NodePath("Rows/Confirm/Buttons/YesButton")
 keep_button = NodePath("Rows/Confirm/Buttons/NoButton")
+crop_row = NodePath("Rows/Crop")
+wheat_button = NodePath("Rows/Crop/WheatButton")
+berries_button = NodePath("Rows/Crop/BerriesButton")
+harvest_button = NodePath("Rows/HarvestButton")
 
 [node name="Rows" type="VBoxContainer" parent="."]
 layout_mode = 2
@@ -81,6 +87,49 @@ layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = ">"
+
+[node name="Crop" type="HBoxContainer" parent="Rows"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Label" type="Label" parent="Rows/Crop"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Grows"
+
+[node name="WheatButton" type="Button" parent="Rows/Crop"]
+layout_mode = 2
+tooltip_text = "All farms of this barn grow wheat. Changing the crop starts them again from bare ground."
+focus_mode = 0
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.85, 0.4, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 0.85, 0.4, 1)
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+button_group = SubResource("ButtonGroup_crop")
+text = "Wheat"
+
+[node name="BerriesButton" type="Button" parent="Rows/Crop"]
+layout_mode = 2
+tooltip_text = "All farms of this barn grow berries. The bushes stay, and new berries grow on them. Changing the crop starts them again from bare ground."
+focus_mode = 0
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.85, 0.4, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 0.85, 0.4, 1)
+theme_override_font_sizes/font_size = 20
+toggle_mode = true
+button_group = SubResource("ButtonGroup_crop")
+text = "Berries"
+
+[node name="HarvestButton" type="Button" parent="Rows"]
+visible = false
+layout_mode = 2
+tooltip_text = "Takes the berries you see now. It breaks the bush, which then grows again from bare ground."
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "Harvest now"
 
 [node name="MoveButton" type="Button" parent="Rows"]
 layout_mode = 2

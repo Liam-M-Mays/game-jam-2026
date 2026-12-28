@@ -196,7 +196,8 @@ func _building_lines(building : Building) -> PackedStringArray:
 	if building is Farm and building.is_in_group(Building.COMPLETED_GROUP):
 		var farm := building as Farm
 		var growth : Dictionary = farm.growth_state()
-		lines.append("Crop: ripe" if farm.is_ripe() else "Crop: %d of %d grown" % [growth.get("growth", 0), farm.grow_stages()])
+		var crop_name : String = Farm.Crop.find_key(farm.crop()).capitalize()
+		lines.append("%s: ripe" % crop_name if farm.is_ripe() else "%s: %d of %d grown" % [crop_name, growth.get("growth", 0), farm.grow_stages()])
 	if building is Barn:
 		lines.append("Plots: %d farms and silos" % (building as Barn).plots.size())
 	var workplace := building.worker_building()

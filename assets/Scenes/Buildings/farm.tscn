@@ -4,6 +4,8 @@
 [ext_resource type="Script" uid="uid://d0plvjmb1nr0w" path="res://assets/Scripts/Buildings/farm.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 
+[ext_resource type="Texture2D" uid="uid://5cmiebbsxmk0" path="res://assets/Art/Buildings/berries.png" id="4_berries"]
+
 [sub_resource type="Resource" id="Frame_0"]
 script = ExtResource("3_phase")
 costs = Dictionary[String, int]({})
@@ -20,6 +22,8 @@ hframes = 6
 script = ExtResource("2_scr")
 grow_time = 10.0
 food_per_harvest = 3
+berry_sheet = ExtResource("4_berries")
+berries_showing = Array[int]([0, 0, 0, 0, 1, 3, 5, 7, 9])
 build_frames = 1
 frames = Array[ExtResource("3_phase")]([SubResource("Frame_0")])
 min_to_start = Dictionary[String, int]({})
