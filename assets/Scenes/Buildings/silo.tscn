@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://hhr2wobg0jmh"]
 
-[ext_resource type="Texture2D" uid="uid://trsngvo3l5gf" path="res://assets/Art/Buildings/Silo_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://brbwmvx5wbagx" path="res://assets/Art/Buildings/silo.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://bpst2lh3o3ram" path="res://assets/Scripts/Buildings/silo.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 
@@ -54,20 +54,19 @@ z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
 offset = Vector2(0, -3.5)
-hframes = 7
 script = ExtResource("2_scr")
-reverse_frames = true
 frames = Array[ExtResource("3_phase")]([SubResource("Frame_0"), SubResource("Frame_1"), SubResource("Frame_2"), SubResource("Frame_3"), SubResource("Frame_4"), SubResource("Frame_5"), SubResource("Frame_6")])
+stages_undrawn = true
 min_to_start = Dictionary[String, int]({
 "wood": 4
 })
 required_town_hall_level = 4
 description = "Raises your food limit. Has to go next to a barn."
-walk_cells = Array[Vector2i]([Vector2i(0, 0)])
+walk_cells = Array[Vector2i]([Vector2i(1, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=295796121]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1716102182]
-position = Vector2(0, -3.4999998)
+position = Vector2(0, -3.5)
 shape = SubResource("RectangleShape2D_1")

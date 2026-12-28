@@ -15,6 +15,12 @@ const CONSTRUCTION_GROUP := &"construction_sites"
 ## A building coming down for a move. The underscore keeps it through _shut_down, and nothing that looks
 ## for working buildings looks here.
 const COMING_DOWN_GROUP := &"_coming_down"
+## How solid a building with no construction pictures looks between its first stage and its last.
+const UNDRAWN_OPACITY := 0.4
+## The number is a plain one, as it is only there until the pictures are drawn. It is made at this font size and
+## shown at STAGE_NUMBER_HEIGHT art pixels, so it stays smooth.
+const STAGE_FONT_SIZE := 64
+const STAGE_NUMBER_HEIGHT := 7.0
 const POP_RISE := 0.05
 const POP_FALL := 0.13
 const PAUSED_OUTLINE := Color(1.0, 0.85, 0.1)
@@ -28,6 +34,9 @@ const STARTS_FULL := true
 @export var reverse_frames := false
 @export var build_frames := 0
 @export var frames : Array[BuildFrame] = []
+## True while its construction pictures are not drawn yet, so its texture has only the finished building.
+## It then shows that picture faded, with the number of stages left to build on it. `frames` sets how many there are.
+@export var stages_undrawn := false
 @export var min_to_start : Dictionary[String, int] = {}
 @export var required_town_hall_level := 1
 @export var show_blueprint := true
@@ -56,6 +65,8 @@ var workers : Array[Meeple] = []
 ## How many workers the player set with the panel's arrows. A slot with nobody in it waits for a free builder.
 var wanted_workers := 0
 var _blueprint : Sprite2D = null
+## The number shown in place of a construction picture (see stages_undrawn). Null until it is needed.
+var _stage_number : Label = null
 ## Checks the land while the building waits for trees, rocks or bushes on its cells to be cleared.
 ## Null when it is not waiting.
 var _land_timer : Timer = null
@@ -87,6 +98,8 @@ func set_preview_blocked(blocked : bool) -> void:
 	material.set_shader_parameter("blocked", blocked)
 
 func last_stage() -> int:
+	if stages_undrawn:
+		return frames.size() - 1
 	return (build_frames if build_frames > 0 else hframes) - 1
 
 func _set_stage(stage : int) -> void:
@@ -94,8 +107,34 @@ func _set_stage(stage : int) -> void:
 	self_modulate.a = 1.0 if stage > EMPTY_STAGE else 0.0
 	frame = _stage_frame(maxi(stage, 0))
 	_update_blueprint(stage)
+	if stages_undrawn:
+		_update_stage_number(stage)
+
+func _update_stage_number(stage : int) -> void:
+	var building := stage < last_stage() and (_constructing or stage > EMPTY_STAGE)
+	if building:
+		if stage > EMPTY_STAGE:
+			self_modulate.a = UNDRAWN_OPACITY
+		if _stage_number == null:
+			_stage_number = Label.new()
+			_stage_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var font := SystemFont.new()
+			font.font_names = ["Helvetica", "Arial", "sans-serif"]
+			font.font_weight = 700
+			_stage_number.add_theme_font_override("font", font)
+			_stage_number.add_theme_font_size_override("font_size", STAGE_FONT_SIZE)
+			_stage_number.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			_stage_number.scale = Vector2.ONE * STAGE_NUMBER_HEIGHT / STAGE_FONT_SIZE
+			add_child(_stage_number)
+		_stage_number.text = str(last_stage() - stage)
+		_stage_number.size = _stage_number.get_minimum_size()
+		_stage_number.position = _base_offset - _stage_number.size * _stage_number.scale / 2.0
+	if _stage_number != null:
+		_stage_number.visible = building
 
 func _stage_frame(stage : int) -> int:
+	if stages_undrawn:
+		return 0
 	return last_stage() - stage if reverse_frames else stage
 
 func _update_blueprint(stage : int) -> void:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djlmtrw6c24r"
-path="res://.godot/imported/new_big_ol_hut_diddy.png-da5fb865d54478f380ee957e2493f608.ctex"
+uid="uid://cof1py3refq3x"
+path="res://.godot/imported/big_trees.png-c8dfcef20a22ba28bcdeddb4ddee6b9b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/new_big_ol_hut_diddy.png"
-dest_files=["res://.godot/imported/new_big_ol_hut_diddy.png-da5fb865d54478f380ee957e2493f608.ctex"]
+source_file="res://assets/Art/Environment/big_trees.png"
+dest_files=["res://.godot/imported/big_trees.png-c8dfcef20a22ba28bcdeddb4ddee6b9b.ctex"]
 
 [params]
 

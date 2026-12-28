@@ -16,7 +16,8 @@ signal saved
 
 const PATH := "user://savegame.dat"
 ## Bump when the saved data changes shape. An older save is not loaded.
-const VERSION := 1
+## 2: the grid leans the other way, so the cells and positions in an older save no longer fit.
+const VERSION := 2
 const AUTO_SAVE_SECONDS := {"Every 5 min": 300.0, "Every 10 min": 600.0}
 ## The first kind of road. A save keeps its roads as a plain list of coords under "roads", as saves did
 ## before roads had kinds, so a branch with the old roads code can still load it. Other kinds go under "road_kinds".

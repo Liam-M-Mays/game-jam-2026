@@ -88,8 +88,9 @@ position = Vector2(-1, -152)
 scale = Vector2(150, 70)
 texture = ExtResource("8_uyqwq")
 script = ExtResource("18_yardscript")
-preset = 0
-frequency = 0.006
+frequency = 0.008
+noise_strength = 0.35
+dark_below = 0.35
 
 [node name="Yard" type="Sprite2D" parent="Node2D2/Node2D/Torso/Yard" unique_id=941309571]
 z_index = -5
@@ -112,7 +113,7 @@ position = Vector2(-110, -217)
 scale = Vector2(0.1, 0.1)
 
 [node name="Grid" parent="Node2D2/Node2D/Torso/Back" unique_id=1279537889 node_paths=PackedStringArray("ground_sprites", "ground_cover") instance=ExtResource("3_xomjc")]
-position = Vector2(-3980, -1150)
+position = Vector2(-1980, -1150)
 grid_size = 110
 ground_sprites = [NodePath("../../Yard"), NodePath("../../Yard/Yard")]
 ground_cover = NodePath("../..")

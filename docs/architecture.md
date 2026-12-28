@@ -144,11 +144,11 @@ flowchart TD
     head["Head, EyeBlack (Giant_step.gd), Left Eye, Right Eye (Blink.gd)"]
     arms["Arm Foreground, Arm Background (Giant_arm_step.gd)"]
     torso["Torso sprite"]
-    yard["Yard: procedural ground (yard_ground.gd)"]
+    yard["Yard: light and dark land, a tone a cell (yard_ground.gd)"]
     camera["Camera2D (giant_camera.gd)"]
     back["Back: y-sorted container"]
     grid["Grid (grid.gd)"]
-    cells["2,091 cells: plain data, no node"]
+    cells["1,818 cells: plain data, no node"]
     roadLayer["RoadLayer: draws the roads in one node, under the lit cells, each in its kind's art (road_layer.gd)"]
     cellLayer["CellLayer: draws the lit cells in one node (cell_layer.gd)"]
     rows["StandingRow per grid row: draws the still trees, rocks and bushes of that row (standing_row.gd)"]
@@ -196,7 +196,7 @@ flowchart TD
     world["World: y-sorted container, scale 0.1"]
     grid["Grid (grid.gd), world_cells = 100,000"]
     buildSystem["BuildSystem (build_system.gd)"]
-    yard["Yard: noise for the round world (yard_ground.gd)"]
+    yard["Yard: which cells are light or dark land (yard_ground.gd)"]
     shape["Yard: Polygon2D in the world's shape, drawn with yard_ground.gdshader"]
     camera["Camera2D (ground_camera.gd): view held inside the world"]
     hud["HUD: instance of hud.tscn"]
@@ -280,7 +280,7 @@ stateDiagram-v2
 
 ## How meeples find their way
 
-From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 3.5 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A grid cell's fine cells are the four whose centres are inside it. A fine cell is solid when it is off the world or in a building's walk area. The walk area is `GridObject.walk_cells`, an export in each building's scene: the fine cells of its footprint that block, two columns and two rows per cell, counted from the building's first (back-left) cell. Each row of cells sits 5 pixels further right on the fine columns, so `WalkGrid` finds each row's fine columns from that row's first cell, and a walk area covers the same part of each cell wherever the building stands. Fine cells off the footprint block nothing. Of the buildings only farms have no walk area, so meeples walk over them, as over trees, rocks and bushes. The shipped buildings block only part of their front row and leave its last fine column free, so there is always a gap between two of them; a walk area may block any fine cells of its footprint, and then buildings can wall meeples in. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 4 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A grid cell's fine cells are the four whose centres are inside it. A fine cell is solid when it is off the world or in a building's walk area. The walk area is `GridObject.walk_cells`, an export in each building's scene: the fine cells of its footprint that block, two columns and two rows per cell, counted from the building's first (back-left) cell. Each row of cells sits 5 pixels further right on the fine columns, so `WalkGrid` finds each row's fine columns from that row's first cell, and a walk area covers the same part of each cell wherever the building stands. Fine cells off the footprint block nothing. Of the buildings only farms have no walk area, so meeples walk over them, as over trees, rocks and bushes. The shipped buildings block only part of their front row and leave its last fine column free, so there is always a gap between two of them; a walk area may block any fine cells of its footprint, and then buildings can wall meeples in. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
 
 A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a walk area, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `prefer` times as long as walking straight. Roads are a small `AStar2D` of their own. Each kind of road is a `Road` scene, like `dirt_path.tscn`, with its own `speed` (how many times faster a meeple walks on it) and `prefer`. A road cell costs the fastest kind's speed over its own speed in the road graph, so the search finds the quickest way along the roads; the trip then counts each piece of road at its own speed and uses the largest `prefer` of the kinds on its way. Each leg of a route carries a road byte, 0 off the roads, else 1 + the kind of road it walks slowest on, and a meeple walks a leg `WalkGrid.leg_speeds[byte]` times faster. A route's road legs end where the kind of road changes, so a slow cell slows only its own piece. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
 
@@ -625,8 +625,6 @@ classDiagram
         +wheel: Sprite2D
         +complete()
     }
-    class StoneHut {
-    }
     class TownHall {
         +signal upgraded(new_level)
         +meeples_required: Array[int]
@@ -661,11 +659,10 @@ classDiagram
     Building <|-- BarnPlot
     Building <|-- Windmill
     Building <|-- Road
-    Hut <|-- StoneHut
     Hut <|-- TownHall
     BarnPlot <|-- Farm
     BarnPlot <|-- Silo
-    Grid ..> Cell : one per spot, 2,091 on the giant, about 100,000 on the ground
+    Grid ..> Cell : one per spot, 1,818 on the giant, about 100,000 on the ground
     Cell ..> GridObject : occupant
     Cell ..> Standing : occupant
     Grid ..> Standing : trees, rocks, bushes
@@ -975,11 +972,11 @@ classDiagram
         +crumble_points: Array[Node2D]
     }
     class YardGround {
-        +preset, frequency, preview_seed
-        +generate(world_seed, is_ground)
-        +generate_round(world_seed, outline)
-        +shade_at(world_pos): float
-        +band_at(world_pos)  (unused)
+        +frequency, noise_strength, dark_below
+        +start(world_seed)
+        +shade_at(coords, depth): float
+        +show_lands(dark, width, grid)
+        +set_outline(outline)
     }
     class MenuMeepleSpawner {
         +front_layer: Node2D

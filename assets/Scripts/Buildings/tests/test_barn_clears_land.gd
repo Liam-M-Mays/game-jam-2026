@@ -55,7 +55,7 @@ func after_each() -> void:
 
 func _barn_at(x : int, y : int) -> Barn:
 	var barn : Barn = BARN_SCENE.instantiate()
-	barn.put_down(_grid, [_grid.at(x, y), _grid.at(x + 1, y)])
+	barn.put_down(_grid, _grid.cells_under(_grid.at(x, y).position, barn.footprint, barn.footprint_depth))
 	return barn
 
 
