@@ -11,7 +11,6 @@ scale = Vector2(10, 10)
 texture = ExtResource("1_rrs63")
 script = ExtResource("2_ycpgp")
 speed = 1.5
-prefer = 1.1
 tint = Color(0.55, 0.42, 0.27, 1)
 build_frames = 1
 description = "A dirt path. Meeples walk faster on it, and go a little out of their way to use it."

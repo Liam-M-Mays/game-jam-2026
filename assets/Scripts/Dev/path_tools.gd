@@ -3,7 +3,7 @@ class_name PathTools
 ## The Paths tab of the dev menu: how meeples find their way.
 ##
 ## Two views, which stay on while the menu is closed:
-## - Walk map: tints the fine cells of WalkGrid. Red on a building's walk area, brown on any kind of road, dark off the world.
+## - Walk map: tints the cells by how meeples walk there. Red on a building, brown on any kind of road, dark off the world.
 ## - All routes: draws the way ahead of every meeple on screen. See Meeple.add_way_lines.
 ## M, or the tab's button, adds SPAWN_COUNT meeples at the Town Hall.
 ## The Inspect tab shows one clicked meeple's way, and the Perf tab the route queue's numbers.
@@ -30,9 +30,7 @@ const SPAWN_COUNT := 500
 @export var held_color := Color(1.0, 0.2, 0.2, 1.0)
 
 var _map_changes := -1
-var _solid_texture : ImageTexture
-var _road_texture : ImageTexture
-var _off_texture : ImageTexture
+var _map_texture : ImageTexture
 
 func _ready() -> void:
 	walk_map.hide()
@@ -41,7 +39,7 @@ func _ready() -> void:
 	spawn_button.pressed.connect(_spawn)
 
 func add_commands(console : DevConsole) -> void:
-	console.add_command("walkmap", "walkmap [on/off]", "Shows where meeples can walk: red is a building, brown a road.", switch_command.bind(walk_map_box))
+	console.add_command("walkmap", "walkmap [on/off]", "Shows where meeples can walk: red is a building, which is slow to walk through, brown a road.", switch_command.bind(walk_map_box))
 	console.add_command("routes", "routes [on/off]", "Draws the way ahead of every meeple on screen.", switch_command.bind(routes_box))
 	console.add_command("meeples", "meeples [count]", "Adds meeples at the Town Hall, 500 when no count is given.", _spawn_command)
 
@@ -89,32 +87,20 @@ func _screen_pixel() -> float:
 func _view_rect() -> Rect2:
 	return get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 
-## Makes the walk map's textures again when a walk area or a road came or went since they were made.
+## Makes the walk map's texture again when a building or a road came or went since it was made.
 func _update_walk_map() -> void:
 	var walk := grid.walk
 	if walk == null or walk.changes == _map_changes:
 		return
 	_map_changes = walk.changes
-	var layers := walk.map_layers()
-	var size : Vector2i = layers["size"]
-	if size.x <= 0 or size.y <= 0:
-		return
-	var solid := Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, layers["solid"])
-	var road := Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, layers["road"])
-	if _solid_texture == null or Vector2i(_solid_texture.get_size()) != size:
-		_solid_texture = ImageTexture.create_from_image(solid)
-		_road_texture = ImageTexture.create_from_image(road)
-		_off_texture = ImageTexture.create_from_image(Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, layers["off"]))
-		walk_map.texture = _solid_texture
-		var material := walk_map.material as ShaderMaterial
-		material.set_shader_parameter("road_tex", _road_texture)
-		material.set_shader_parameter("off_tex", _off_texture)
-		var rect : Rect2 = layers["rect"]
-		walk_map.position = rect.position
-		walk_map.scale = rect.size / Vector2(size)
+	var map := walk.map()
+	var picture := Image.create_from_data(map["size"], map["size"], false, Image.FORMAT_R8, map["on"])
+	if _map_texture == null:
+		_map_texture = ImageTexture.create_from_image(picture)
+		walk_map.texture = _map_texture
+		walk_map.transform = map["place"]
 	else:
-		_solid_texture.update(solid)
-		_road_texture.update(road)
+		_map_texture.update(picture)
 
 ## Adds `count` meeples at the Town Hall, for stress tests. Returns false when there is no Town Hall.
 func _spawn(count := SPAWN_COUNT) -> bool:

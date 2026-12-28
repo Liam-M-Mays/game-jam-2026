@@ -263,6 +263,9 @@ func note() -> String:
 func can_afford() -> bool:
 	return _has_resources(min_to_start)
 
+func blocks_walking() -> bool:
+	return true
+
 ## True when it is laid by dragging over cells, as a road is, and not placed with one click.
 func places_by_drag() -> bool:
 	return false

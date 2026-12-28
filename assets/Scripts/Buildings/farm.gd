@@ -9,6 +9,10 @@ var _growing := false
 var _growth := 0
 var _grow_timer := 0.0
 
+## Meeples walk over a farm as over grass.
+func blocks_walking() -> bool:
+	return false
+
 func grow_stages() -> int:
 	return hframes - (last_stage() + 1)
 

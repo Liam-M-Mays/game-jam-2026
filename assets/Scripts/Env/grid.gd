@@ -25,6 +25,9 @@ const ROW_LEAN := 5
 @export var respawn_interval := 2.0
 
 @export var building_clearance := 4
+## How fast meeples walk through a building, as a share of their speed on open ground. It is the cost too: at 0.3
+## a building's cell counts as 3.3 cells, so they walk through one only when the way around is longer than that.
+@export_range(0.05, 1.0, 0.05) var building_speed := 0.3
 ## How long finding meeples' routes may take each frame, in milliseconds. Meeples whose turn has not come
 ## walk straight meanwhile when the line is clear, else stand and wait, usually a frame or two.
 @export var path_budget_ms := 1.0
@@ -218,7 +221,7 @@ func keep_clear_around(building : Building) -> void:
 ## building's base steps off it.
 func spawn_meeple(at : Vector2) -> Meeple:
 	if walk != null:
-		at = walk.free_point(at)
+		at = walk.open_point(at)
 	var meeple := Meeple.new(self, _meeple_look, at)
 	_meeples.append(meeple)
 	JobSystem.add_worker(meeple)
@@ -360,14 +363,16 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 	if obj is Building:
 		_wake_right_of(obj as Building)
 	if walk != null and obj.blocks_walking():
-		walk.add_base(obj)
-		_make_way(walk.base_box(obj))
+		walk.add_building(obj)
+		_make_way(obj)
 
-## Meeples standing on `box` step off it, and meeples whose way crosses it find a new one. Only the
-## meeples whose way is near the box are asked.
-func _make_way(box : Rect2) -> void:
-	if not box.has_area():
-		return
+## Meeples standing about on the new building `obj` walk off it, and meeples whose way crosses it find a new
+## one. Only the meeples whose way is near it are asked.
+func _make_way(obj : GridObject) -> void:
+	var box := Rect2(obj.position, Vector2.ZERO)
+	for cell in obj.cells:
+		box = box.expand(cell.position)
+	box = box.grow(cell_reach())
 	for meeple in _meeples:
 		if meeple.way_box.intersects(box):
 			meeple.make_way(box)
@@ -437,7 +442,7 @@ func road_kind(scene : PackedScene) -> int:
 		return -1
 	_road_kinds.append(road)
 	if walk != null:
-		walk.add_road_kind(road.speed, road.prefer)
+		walk.add_road_kind(road.speed)
 	return _road_kinds.size() - 1
 
 ## The copy of the scene of road kind `kind`, out of the tree.
@@ -506,7 +511,8 @@ func remove(obj : GridObject) -> void:
 ## Takes `obj` off its cells but keeps the node. `place` puts it down again, on the same cells or new ones.
 func lift(obj : GridObject) -> void:
 	if walk != null:
-		walk.remove_base(obj)
+		if obj.blocks_walking():
+			walk.remove_building(obj)
 	for cell in obj.cells:
 		cell.occupant = null
 		cell.highlight(0.0)
@@ -517,10 +523,10 @@ func lift(obj : GridObject) -> void:
 func _build_walk() -> void:
 	walk = WalkGrid.new()
 	for road in _road_kinds:
-		walk.add_road_kind(road.speed, road.prefer)
+		walk.add_road_kind(road.speed)
 	var all : Array[Vector2i] = []
 	all.assign(_coords_of.values())
-	walk.build(all, grid_size, _cell_scale)
+	walk.build(all, grid_size, _cell_scale, building_speed)
 
 func _build_cells() -> void:
 	for x in range(grid_size):
@@ -591,7 +597,8 @@ func _cell_position(x : int, y : int) -> Vector2:
 func _coords_at(world_pos : Vector2) -> Vector2i:
 	var pos : Vector2 = to_local(world_pos) - _cell_offset * _cell_scale
 	var y := roundi(pos.y / (_cell_scale.y * CELL_STEP.y))
-	var x := roundi((pos.x + ROW_LEAN * y * _cell_scale.x) / (_cell_scale.x * CELL_STEP.x))
+	# The side of a cell leans all the way down, not in steps of a row.
+	var x := roundi((pos.x + ROW_LEAN * _cell_scale.x * pos.y / (_cell_scale.y * CELL_STEP.y)) / (_cell_scale.x * CELL_STEP.x))
 	return Vector2i(x, y)
 
 func _cell_or_null(coords : Vector2i) -> Cell:

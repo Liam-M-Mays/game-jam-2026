@@ -284,13 +284,17 @@ stateDiagram-v2
 
 ## How meeples find their way
 
-From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It cuts the world into fine cells of 4 by 2.5 art pixels, two across and two down each grid cell, and keeps an `AStarGrid2D` of them plus one byte per fine cell for quick line checks. A grid cell's fine cells are the four whose centres are inside it. A fine cell is solid when it is off the world or in a building's walk area. The walk area is `GridObject.walk_cells`, an export in each building's scene: the fine cells of its footprint that block, two columns and two rows per cell, counted from the building's first (back-left) cell. Each row of cells sits 5 pixels further right on the fine columns, so `WalkGrid` finds each row's fine columns from that row's first cell, and a walk area covers the same part of each cell wherever the building stands. Fine cells off the footprint block nothing. Of the buildings only farms have no walk area, so meeples walk over them, as over trees, rocks and bushes. The shipped buildings block only part of their front row and leave its last fine column free, so there is always a gap between two of them; a walk area may block any fine cells of its footprint, and then buildings can wall meeples in. A site blocks from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
+From `walk_grid.gd`, `grid.gd` and `meeple_movement.gd`. Grid owns a `WalkGrid`, made from the cells in `_ready` on both worlds. It works in whole grid cells. Each cell is open ground, a building or a kind of road, and each of those has one number in `WalkGrid.speeds`: how many times faster than on open ground a meeple walks there. That number is the cost too, so there is nothing else to tune: a road with `speed` 3 costs a third as much, and a building at `Grid.building_speed` 0.3 costs 3.3 times as much. A route is always the quickest way it finds.
 
-A meeple's `move_to` aims at a free spot: the goal itself, or when that is on a walk area, the free spot on the building's cells nearest the meeple. When the straight line there is clear and no road could be quicker, it walks straight at once. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight when the line is clear, and stands still when it is not. The route is searched on the fine cells, then pulled straight wherever the line is clear. A trip of 12 cells or more goes by road when walking to the nearest road, along it and off it takes at most `prefer` times as long as walking straight. Roads are a small `AStar2D` of their own. Each kind of road is a `Road` scene, like `dirt_path.tscn`, with its own `speed` (how many times faster a meeple walks on it) and `prefer`. A road cell costs the fastest kind's speed over its own speed in the road graph, so the search finds the quickest way along the roads; the trip then counts each piece of road at its own speed and uses the largest `prefer` of the kinds on its way. Each leg of a route carries a road byte, 0 off the roads, else 1 + the kind of road it walks slowest on, and a meeple walks a leg `WalkGrid.leg_speeds[byte]` times faster. A route's road legs end where the kind of road changes, so a slow cell slows only its own piece. A goal in another part of the world, as on the giant's separate patches, is walked to in a straight line, as before. Asking again for a goal in the same fine cell keeps the route, so a re-aim at a flying drop costs nothing.
+Every building stands in the way on its whole footprint, apart from farms, which meeples walk over like trees, rocks and bushes (`GridObject.blocks_walking`). Meeples walk around a building, or slowly through it when going around takes longer, so buildings never wall anything in. A site counts from the moment `Grid.place` puts it down, so a ghost waiting for its land does not.
 
-When `Grid.place` puts down a walk area, meeples standing on it step to the nearest free spot (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the walk area, so placing a building among thousands of meeples stays cheap.
+A meeple's `move_to` walks straight at once when no building is in the way and no road near could be quicker. Otherwise it waits in Grid's queue, which `_process` serves first each frame, for at most `Grid.path_budget_ms` (6 ms while more than 30 meeples wait, as after loading a save). While it waits it walks straight, or stands still when a building is in the way. `WalkGrid.find_route` compares the times of up to three ways: straight, searched on the cells (`AStarGrid2D`), and by road. The last two are pulled straight wherever that is no slower. Roads are also a small `AStar2D` of their own, so a trip of 6 cells or more finds one up to 10 cells off. A way is cut into legs where the ground changes, and each leg has the speed of what is under it. A goal in another part of the world, as on the giant, is walked to in a straight line.
 
-To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has two views: the walk map (`walk_map.gdshader` tints the fine cells, red on a walk area, brown on a road of any kind, dark off the world) and every meeple's way ahead (`Meeple.add_way_lines`). M adds 500 meeples at the Town Hall. The Inspect tab shows one clicked meeple's way and state (`Meeple.way_state`), and the Perf tab the route numbers from `Grid.paths_found` and `Grid.path_usec`.
+Meeples keep right: each is drawn a little to the right of its way (`MeepleLook.keep_right`, plus its own share of `spread`), so two that meet pass each other and a group spreads out. Standing, each has its own spot. It only moves the picture; `Meeple.position` stays on the way.
+
+When `Grid.place` puts down a building, meeples standing about on it walk off (`Meeple.make_way`), and meeples with any leg still ahead that crosses it ask for a new route. Grid asks only the meeples whose `way_box`, a box around the rest of their way, meets the building, so placing one among thousands of meeples stays cheap.
+
+To see all this in the game, run a debug build, press the ` key (left of 1) and open the Paths tab of the dev menu (see [Dev tools](#dev-tools)). `PathTools` has two views: the walk map (`walk_map.gdshader` tints the cells, red on a building, brown on a road of any kind, dark off the world) and every meeple's way ahead (`Meeple.add_way_lines`). M adds 500 meeples at the Town Hall. The Inspect tab shows one clicked meeple's way and state (`Meeple.way_state`), and the Perf tab the route numbers from `Grid.paths_found` and `Grid.path_usec`.
 
 ## Dev tools
 
@@ -441,11 +445,10 @@ Editor plugins live in `addons/`, the folder Godot loads them from. They run onl
 
 The building table (`addons/building_table/`, #33) adds one **Game data** tab to the bottom panel, with three pages in it, and a warning box to the Inspector. The first two pages are for buildings. They read every scene in `assets/Scenes/Buildings/` and the `BUILDINGS` list in `Build_Menu.gd`. Edits are saved to those files straight away, and each page has an Undo button that puts back the file of the last change, once (`building_saver.gd` keeps its text from before). When that change also made a new file, like New building... or New resource..., Undo moves the new file to the trash too.
 
-- **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost, a Special column that sums up the values only its kind has (a road's speed and prefer, a silo's food capacity), and its warnings. New building... copies a scene, so a copy of a road is a road.
-- **Building details** (`building_page.gd`) edits one building. On the left are the stages: each stage's picture cut from the sprite sheet with its cost under it. A road has no stages, so its left side is one Picture part instead. On the right are the name, text and menu icon, the game rules, the special values, the walk area, and the whole sprite sheet with each picture marked (`sheet_view.gd`). Each warning shows in the part it is about. Stages that share one cost change together; "Shared by N" gives one stage its own cost. Picking a row in Buildings picks the building here; Edit details or a double-click opens the page.
+- **Buildings** (`building_table.gd`) compares every building in one table: its numbers, whether it is in the build menu, its total cost, a Special column that sums up the values only its kind has (a road's speed, a silo's food capacity), and its warnings. New building... copies a scene, so a copy of a road is a road.
+- **Building details** (`building_page.gd`) edits one building. On the left are the stages: each stage's picture cut from the sprite sheet with its cost under it. A road has no stages, so its left side is one Picture part instead. On the right are the name, text and menu icon, the game rules, the special values, and the whole sprite sheet with each picture marked (`sheet_view.gd`). Each warning shows in the part it is about. Stages that share one cost change together; "Shared by N" gives one stage its own cost. Picking a row in Buildings picks the building here; Edit details or a double-click opens the page.
   - **Special values** ("Road values", "Barn values"): every exported value the building's script, and any script between it and `Building`, adds. They are found from the script's property list, not by name, so a new kind of building shows its values with no change here. Numbers (with the step and range of an `@export_range`), ticks, text, choices and colours can be changed; scenes, lists and nodes are shown as text. A pile's Holds and the Town Hall's meeple counts keep their own rows. The ## comment above a value is its tooltip.
-  - **Walk area** (`walk_view.gd`): the finished picture over the footprint's grid cells and their fine cells, drawn where the game draws them for a building on grid cell (0, 0). Left-click or drag paints fine cells red, right-click or drag clears them, and Clear and Fill footprint set them all. One stroke is one save to `walk_cells`, so Undo takes back a whole stroke. `fine_cell` in `walk_view.gd` finds the fine cells with the same sums as `WalkGrid._area_ids`.
-  - Rows a building does not use are left out, in both pages: the facts list them in `unused`. The Town Hall has no Unlock. A road (`Road`) has no stages, costs, workers, hauls, footprint, walk area, ghost or menu icon: it is free, laid at once by dragging, and its button shows a piece of its art. Its art is drawn in its tint.
+  - Rows a building does not use are left out, in both pages: the facts list them in `unused`. The Town Hall has no Unlock. A road (`Road`) has no stages, costs, workers, hauls, footprint, ghost or menu icon: it is free, laid at once by dragging, and its button shows a piece of its art. Its art is drawn in its tint.
 - **Inspector**: picking the root node of a building scene shows its warnings at the top of the Inspector (`building_inspector.gd`), with a button to open it in Building details.
 
 The third page, **Resources** (`resource_table.gd`, #174), is for the things the world grows and drops. It has three pages of its own:
@@ -469,7 +472,6 @@ flowchart LR
     ResourceFacts -. reads .-> ResourceScenes[(assets/Scenes/Resources/*.tscn<br/>Drops/*.tscn, grid.tscn)]
     Resources -. saves .-> Rules[(village_rules.tres)]
     Page --> Sheet[sheet_view.gd<br/>the whole sheet, marked]
-    Page --> Walk[walk_view.gd<br/>the walk area, painted]
     Table --> Facts[building_facts.gd<br/>numbers, look and warnings of one scene]
     Page --> Facts
     Inspector --> Facts
@@ -483,7 +485,7 @@ flowchart LR
     Files -. edits the BUILDINGS list .-> Menu[(Build_Menu.gd)]
 ```
 
-The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. The editor keeps only a building script's exported values, so the special values and the walk area must be `@export`s to show. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, that changing a shared stage cost changes it for every stage that shares it, until one is given its own, that a road lists its speed, prefer and tint as special values, and that the walk area page blocks the same fine cells as `WalkGrid` in every row phase. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
+The editor does not run the game's building scripts, so `building_facts.gd` works out names, stages, costs, capacity and Town Hall levels from the scene's properties. The editor keeps only a building script's exported values, so the special values must be `@export`s to show. `addons/building_table/tests/test_building_facts.gd` checks that these match the game's own `display_name()`, `last_stage()`, `costs`, `capacity()` and `max_level()`, that changing a shared stage cost changes it for every stage that shares it, until one is given its own, and that a road lists its speed and tint as special values. `test_resource_facts.gd` checks that the Resources tab finds the bushes and pictures the game uses, and that every drop scene is the scene `ResourceDrop.SCENES` makes its kind from, because a save brings a drop back by its kind alone.
 
 A building's name is its optional `building_name`, or its file name when that is empty, so renaming a building never renames its file: saves and the build menu keep finding the scene by its path.
 
@@ -541,17 +543,16 @@ classDiagram
         +standing_count(): int
     }
     class WalkGrid {
-        +leg_speeds: PackedFloat32Array
-        +build(cells, grid_size, cell_scale)
-        +add_base(obj) / remove_base(obj)
-        +add_road_kind(speed, prefer)
+        +speeds: PackedFloat32Array, open ground, building, then each road kind
+        +build(cells, grid_size, cell_scale, building_speed)
+        +add_building(obj) / remove_building(obj)
+        +add_road_kind(speed)
         +set_road(coords, kind)
-        +find_route(from, to): points and road legs
-        +road_on_line(from, to): road byte
-        +reach_point(goal, stop_cells, from)
-        +may_take_road(from, to) / clear_line(from, to)
-        +is_free(at) / free_point(at)
-        +changes: int / map_layers(), for the dev tools
+        +find_route(from, to): points and what is under each leg
+        +straight_way(from, to) / line_time(from, to)
+        +may_find_quicker(from, to, time) / clear_line(from, to)
+        +is_open(at) / open_point(at) / world_point(at)
+        +changes: int / map(), for the dev tools
     }
     class DevMenu {
         <<scene>>
@@ -613,7 +614,6 @@ classDiagram
         +flash(color)
         +reject()
         +spawn_effect(scene)
-        +walk_cells: Array[Vector2i]
         +blocks_walking(): bool
         #_on_clicked()
     }
@@ -760,7 +760,6 @@ classDiagram
     }
     class Road {
         +speed: float
-        +prefer: float
         +tint: Color
         +places_by_drag(): true
         +icon(): its art in its tint
@@ -844,7 +843,7 @@ classDiagram
     Grid ..> RoadLayer : road kinds by coords, drawn by
     Grid ..> Road : one copy per kind, out of the tree
     Grid ..> WalkGrid : walk, where meeples can go and their routes
-    WalkGrid ..> GridObject : walks around its walk_cells
+    WalkGrid ..> GridObject : a building is slow on its cells
     Grid *-- DevMenu : dev tools, debug builds only
     DevMenu *-- DevTool : one per tab
     DevTool <|-- PathTools
@@ -912,6 +911,7 @@ classDiagram
         +move_to(pos, stop_cells)
         +find_path()
         +make_way(box)
+        +centre(): where it is drawn
         +stop()
         +leave_workplace()
         +has_arrived(): bool
