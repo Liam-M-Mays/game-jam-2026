@@ -112,7 +112,7 @@ position = Vector2(-110, -217)
 scale = Vector2(0.1, 0.1)
 
 [node name="Grid" parent="Node2D2/Node2D/Torso/Back" unique_id=1279537889 node_paths=PackedStringArray("ground_sprites", "ground_cover") instance=ExtResource("3_xomjc")]
-position = Vector2(-3980, -1150)
+position = Vector2(-1980, -1150)
 grid_size = 110
 ground_sprites = [NodePath("../../Yard"), NodePath("../../Yard/Yard")]
 ground_cover = NodePath("../..")

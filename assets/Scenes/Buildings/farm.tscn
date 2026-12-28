@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://mv7buf160tw2"]
 
-[ext_resource type="Texture2D" uid="uid://cmsnrw3sxti0j" path="res://assets/Art/Buildings/Farm_food_growing_ass_bih.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://cyxft8apaef7u" path="res://assets/Art/Buildings/wheat.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://d0plvjmb1nr0w" path="res://assets/Scripts/Buildings/farm.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 
@@ -9,13 +9,13 @@ script = ExtResource("3_phase")
 costs = Dictionary[String, int]({})
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
-size = Vector2(9, 6)
+size = Vector2(10, 6)
 
 [node name="farm" type="Sprite2D" unique_id=1607543358 node_paths=PackedStringArray("area")]
 z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
-offset = Vector2(-0.5, -1)
+offset = Vector2(0, -1)
 hframes = 6
 script = ExtResource("2_scr")
 grow_time = 10.0
@@ -30,5 +30,5 @@ area = NodePath("Area2D")
 [node name="Area2D" type="Area2D" parent="." unique_id=805800037]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=276213529]
-position = Vector2(-0.50000006, -1)
+position = Vector2(0, -1)
 shape = SubResource("RectangleShape2D_1")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmsnrw3sxti0j"
-path="res://.godot/imported/Farm_food_growing_ass_bih.png-d4198a04290b7c0181a80bf762a64f51.ctex"
+uid="uid://brbwmvx5wbagx"
+path="res://.godot/imported/silo.png-6f2fb209a1f6fe180dce5c694fb11ded.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/Farm_food_growing_ass_bih.png"
-dest_files=["res://.godot/imported/Farm_food_growing_ass_bih.png-d4198a04290b7c0181a80bf762a64f51.ctex"]
+source_file="res://assets/Art/Buildings/silo.png"
+dest_files=["res://.godot/imported/silo.png-6f2fb209a1f6fe180dce5c694fb11ded.ctex"]
 
 [params]
 

@@ -25,4 +25,4 @@ shader_parameter/streak_strength = 0.5
 shader_parameter/streak_mask_offset = Vector2(317, 211)
 shader_parameter/edge_curve = 0.6
 shader_parameter/use_edge = false
-shader_parameter/row_shift = 1.0
+shader_parameter/row_shift = -1.0

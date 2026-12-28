@@ -2,7 +2,7 @@ extends RefCounted
 class_name WalkGrid
 ## Where meeples can walk, and the routes they take. Grid owns one, as `walk`.
 ##
-## The world is cut into fine cells of 3.5 by 2.5 art pixels: two across a grid cell and two down it.
+## The world is cut into fine cells of 4 by 2.5 art pixels: two across a grid cell and two down it.
 ## The fine cells of a grid cell are the ones whose centres are inside it. A fine cell is solid when it
 ## is off the world or in a building's walk area: the fine cells of its footprint that its walk_cells
 ## list (see GridObject). The shipped buildings block only part of their front row, so between two of
@@ -18,17 +18,17 @@ class_name WalkGrid
 ## pixels times the cell scale.
 
 ## The size of a fine cell, in art pixels.
-const STEP := Vector2(3.5, 2.5)
+const STEP := Vector2(4.0, 2.5)
 ## The top-left corner of fine cell (0, 0), in art pixels. A grid cell's area starts 4 pixels left of
 ## its position and 2.5 above it, so fine rows start on the edges of the grid rows.
 const ORIGIN := Vector2(-4.0, -2.5)
 ## The cost of every fine cell. Below 1 the search trusts its guess of what is left more: it is much
 ## faster and a little less straight, and the pulling straight hides that.
 const WEIGHT := 0.8
-## A grid cell is 7 by 5 art pixels.
-const CELL_SIZE := Vector2(7.0, 5.0)
+## The size of a grid cell, in art pixels.
+const CELL_SIZE := Vector2(Grid.CELL_STEP)
 ## About how far one cell is from the next, in art pixels, for distances counted in cells.
-const CELL_LENGTH := 6.5
+const CELL_LENGTH := 7.0
 ## Roads join the roads left, right, above and below, as RoadLayer draws them.
 const ROAD_LINKS : Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## The side of a bucket of road cells, in cells, for finding the nearest road.
@@ -101,7 +101,7 @@ func build(cells : Array[Vector2i], grid_size : int, cell_scale : Vector2) -> vo
 	for k in range(cells.size()):
 		var coords := cells[k]
 		keys[k] = coords.y * grid_size + coords.x
-		var x := 7 * coords.x + 5 * coords.y
+		var x := Grid.CELL_STEP.x * coords.x - Grid.ROW_LEAN * coords.y
 		if x < x_min:
 			x_min = x
 		if x > x_max:
@@ -110,14 +110,14 @@ func build(cells : Array[Vector2i], grid_size : int, cell_scale : Vector2) -> vo
 			y_min = coords.y
 		if coords.y > y_max:
 			y_max = coords.y
-	var low := Vector2(x_min, 5 * y_min)
-	var high := Vector2(x_max, 5 * y_max)
+	var low := Vector2(x_min, Grid.CELL_STEP.y * y_min)
+	var high := Vector2(x_max, Grid.CELL_STEP.y * y_max)
 	keys.sort()
 	# One solid fine cell all round, so a line between two fine cells inside never leaves the arrays.
-	_i0 = _fine_x(low.x - 4.0) - 1
-	_j0 = _fine_y(low.y - 2.5) - 1
-	_w = _fine_x(high.x + 3.0) + 2 - _i0
-	_h = _fine_y(high.y + 2.5) + 1 - _j0
+	_i0 = _fine_x(low.x + ORIGIN.x) - 1
+	_j0 = _fine_y(low.y + ORIGIN.y) - 1
+	_w = _fine_x(high.x + ORIGIN.x + CELL_SIZE.x) + 2 - _i0
+	_h = _fine_y(high.y + ORIGIN.y + CELL_SIZE.y) + 1 - _j0
 	_astar.region = Rect2i(_i0, _j0, _w, _h)
 	_astar.cell_size = STEP
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -147,10 +147,10 @@ func build(cells : Array[Vector2i], grid_size : int, cell_scale : Vector2) -> vo
 			while k < keys.size() and last + 1 < grid_size and keys[k] == y * grid_size + last + 1:
 				last += 1
 				k += 1
-			var left := 7.0 * first + 5.0 * y - 4.0
+			var left := _anchor(Vector2i(first, y)).x + ORIGIN.x
 			spans.append(_first_centre(left, ORIGIN.x, STEP.x) - _i0)
-			spans.append(_first_centre(left + 7.0 * (last - first + 1), ORIGIN.x, STEP.x) - _i0)
-		var top := _fine_y(5.0 * y - 2.5) - _j0
+			spans.append(_first_centre(left + CELL_SIZE.x * (last - first + 1), ORIGIN.x, STEP.x) - _i0)
+		var top := _fine_y(CELL_SIZE.y * y + ORIGIN.y) - _j0
 		while fine_row < top:
 			_solid.append_array(ones)
 			fine_row += 1
@@ -507,7 +507,7 @@ func _road_on_line(a : Vector2, b : Vector2) -> int:
 ## The road cell nearest `at`, within ROAD_REACH cells, or NOWHERE.
 func _nearest_road(at : Vector2) -> Vector2i:
 	var y := roundi(at.y / CELL_SIZE.y)
-	var coords := Vector2i(roundi((at.x + 0.5 - 5 * y) / CELL_SIZE.x), y)
+	var coords := Vector2i(roundi((at.x + Grid.ROW_LEAN * y) / CELL_SIZE.x), y)
 	var home := Vector2i(floori(coords.x / float(ROAD_BUCKET)), floori(coords.y / float(ROAD_BUCKET)))
 	var reach := ROAD_REACH * CELL_LENGTH
 	var best := NOWHERE
@@ -639,7 +639,7 @@ func _root(parent : PackedInt32Array, k : int) -> int:
 
 ## The position of the grid cell at `coords`, in art pixels. The same as Grid's cell positions.
 func _anchor(coords : Vector2i) -> Vector2:
-	return Vector2(CELL_SIZE.x * coords.x + CELL_SIZE.y * coords.y, CELL_SIZE.y * coords.y)
+	return Vector2(CELL_SIZE.x * coords.x - Grid.ROW_LEAN * coords.y, CELL_SIZE.y * coords.y)
 
 func _road_id(coords : Vector2i) -> int:
 	return coords.x + coords.y * _grid_size
@@ -689,7 +689,7 @@ func _box_ids(box : Rect2) -> Rect2i:
 	return Rect2i(x0, y0, maxi(x1 - x0, 0), maxi(y1 - y0, 0))
 
 ## The fine cells the walk area of `obj` makes solid. walk_cells counts two fine columns and two
-## fine rows per cell from the first cell. Each row of cells is 5 pixels right of the row above, so the
+## fine rows per cell from the first cell. Each row of cells is 5 pixels left of the row above, so the
 ## fine columns of each row are found afresh from that row's first cell, and a walk area lands on the
 ## same part of each cell wherever the building stands. Fine cells off the footprint are left out.
 func _area_ids(obj : GridObject) -> Array[Vector2i]:
@@ -699,7 +699,7 @@ func _area_ids(obj : GridObject) -> Array[Vector2i]:
 		if c.x < 0 or c.y < 0 or c.x >= 2 * obj.footprint or c.y >= 2 * obj.footprint_depth:
 			continue
 		var row := c.y / 2
-		var corner := _box_ids(Rect2(first + Vector2(CELL_SIZE.y, CELL_SIZE.y) * row + ORIGIN, CELL_SIZE)).position
+		var corner := _box_ids(Rect2(first + Vector2(-Grid.ROW_LEAN, CELL_SIZE.y) * row + ORIGIN, CELL_SIZE)).position
 		var f := corner + Vector2i(c.x, c.y - 2 * row)
 		if _inside(f) and _off[_index(f)] == 0 and not ids.has(f):
 			ids.append(f)

@@ -81,6 +81,7 @@ func generate_round(world_seed : int, outline : PackedVector2Array) -> void:
 	_map.set_shader_parameter("noise_scale", float(ROUND_NOISE_SCALE))
 	$Yard.polygon = outline
 	$Yard.material = _map
+	_row_shift = _map.get_shader_parameter("row_shift")
 	_noise_strength = _map.get_shader_parameter("noise_strength")
 
 ## The shade of a round world's ground at `world_pos`, the value the shader turns into a colour.
@@ -89,7 +90,7 @@ func shade_at(world_pos : Vector2) -> float:
 	var yard : Node2D = $Yard
 	var cell := (world_pos - yard.global_position).floor()
 	var size := _noise_image.get_size()
-	var x := posmod(floori((cell.x - cell.y) / ROUND_NOISE_SCALE + size.x * 0.5), size.x)
+	var x := posmod(floori((cell.x - floorf(cell.y * _row_shift)) / ROUND_NOISE_SCALE + size.x * 0.5), size.x)
 	var y := posmod(floori(cell.y / ROUND_NOISE_SCALE + size.y * 0.5), size.y)
 	return 0.5 + (_noise_image.get_pixel(x, y).r - 0.5) * _noise_strength
 

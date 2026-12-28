@@ -1,11 +1,27 @@
 [gd_scene format=3 uid="uid://bq8msd5k43k42"]
 
-[ext_resource type="Texture2D" uid="uid://y5jfdu2a276h" path="res://assets/Res/big-tree.tres" id="1_u20gi"]
+[ext_resource type="Texture2D" uid="uid://cof1py3refq3x" path="res://assets/Art/Environment/big_trees.png" id="1_u20gi"]
 [ext_resource type="Script" uid="uid://c3elx78jjhpbp" path="res://assets/Scripts/Resources/harvestable.gd" id="2_4sa4q"]
 [ext_resource type="PackedScene" uid="uid://gpbn4xm54dyl" path="res://assets/Scenes/Resources/Drops/wood.tscn" id="3_drop"]
 
+[sub_resource type="AtlasTexture" id="Look_0"]
+atlas = ExtResource("1_u20gi")
+region = Rect2(0, 0, 16, 19)
+
+[sub_resource type="AtlasTexture" id="Look_1"]
+atlas = ExtResource("1_u20gi")
+region = Rect2(16, 0, 16, 19)
+
+[sub_resource type="AtlasTexture" id="Look_2"]
+atlas = ExtResource("1_u20gi")
+region = Rect2(32, 0, 16, 19)
+
+[sub_resource type="AtlasTexture" id="Look_3"]
+atlas = ExtResource("1_u20gi")
+region = Rect2(48, 0, 16, 19)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nafr4"]
-size = Vector2(10.000002, 11.8)
+size = Vector2(14, 16)
 
 [sub_resource type="Curve" id="Curve_spawn"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(0.55, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -14,10 +30,11 @@ point_count = 4
 [node name="BigTree" type="Sprite2D" unique_id=1800998 node_paths=PackedStringArray("area")]
 z_index = 1
 scale = Vector2(10, 10)
-texture = ExtResource("1_u20gi")
-offset = Vector2(3, -5)
+texture = SubResource("Look_0")
+offset = Vector2(4, -6.5)
 script = ExtResource("2_4sa4q")
 hit_sound = &"axe"
+looks = Array[Texture2D]([SubResource("Look_0"), SubResource("Look_1"), SubResource("Look_2"), SubResource("Look_3")])
 wobbles_to_break = 6
 area = NodePath("Area2D")
 drops = Dictionary[PackedScene, int]({ExtResource("3_drop"): 3})
@@ -30,6 +47,6 @@ footprint = 2
 [node name="Area2D" type="Area2D" parent="." unique_id=229750980]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=2078545694]
-position = Vector2(3, -5.0000005)
+position = Vector2(4, -7)
 scale = Vector2(0.99999976, 0.99999976)
 shape = SubResource("RectangleShape2D_nafr4")

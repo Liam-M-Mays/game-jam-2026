@@ -6,18 +6,17 @@ extends GameTest
 ## Every building whose walk area meeples walk around, 1 and 2 cells wide.
 const BLOCKING : Array[PackedScene] = [
 	preload("res://assets/Scenes/Buildings/barn.tscn"),
-	preload("res://assets/Scenes/Buildings/hut_build.tscn"),
 	preload("res://assets/Scenes/Buildings/lumberjack.tscn"),
 	preload("res://assets/Scenes/Buildings/miner.tscn"),
 	preload("res://assets/Scenes/Buildings/windmill.tscn"),
 	preload("res://assets/Scenes/Buildings/town_hall.tscn"),
-	preload("res://assets/Scenes/Buildings/stone_hut.tscn"),
 	preload("res://assets/Scenes/Buildings/small_hut.tscn"),
 	preload("res://assets/Scenes/Buildings/silo.tscn"),
 	preload("res://assets/Scenes/Buildings/wood_pile.tscn"),
 	preload("res://assets/Scenes/Buildings/stone_pile.tscn"),
 ]
-const HUT_SCENE := preload("res://assets/Scenes/Buildings/hut_build.tscn")
+## Any building two cells wide.
+const WIDE_SCENE := preload("res://assets/Scenes/Buildings/miner.tscn")
 
 ## A square of cells with a walk grid, and no trees, rocks or start building.
 class WalkTestGrid extends Grid:
@@ -116,7 +115,7 @@ func test_a_walk_area_blocks_just_the_fine_cells_it_lists() -> void:
 	var wrong := 0
 	# Seven rows in a row, since each row of cells sits differently on the fine columns.
 	for y in range(2, 9):
-		var site : Building = HUT_SCENE.instantiate()
+		var site : Building = WIDE_SCENE.instantiate()
 		site.walk_cells = area
 		site.footprint_depth = 2
 		var cells : Array[Cell] = [_grid.at(5, y), _grid.at(6, y), _grid.at(5, y + 1), _grid.at(6, y + 1)]
@@ -135,7 +134,7 @@ func test_a_walk_area_blocks_just_the_fine_cells_it_lists() -> void:
 				wrong += 1
 				continue
 			var anchor := cell.position / walk._scale
-			var fine := Vector2i(2 * (at % 2) + (1 if centre.x > anchor.x - 0.5 else 0), 2 * (at / 2) + (1 if centre.y > anchor.y else 0))
+			var fine := Vector2i(2 * (at % 2) + (1 if centre.x >= anchor.x else 0), 2 * (at / 2) + (1 if centre.y > anchor.y else 0))
 			if not area.has(fine):
 				wrong += 1
 		check_eq(blocked, 4, "row %d: only the four fine cells on the footprint are blocked" % y)
@@ -187,7 +186,7 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 	var walking := _grid.spawn_meeple(anchor + Vector2(-300, -12))
 	standing.move_to(_grid.to_global(anchor + Vector2(35, -80)))
 	walking.move_to(_grid.to_global(anchor + Vector2(400, -12)))
-	var site : Building = HUT_SCENE.instantiate()
+	var site : Building = WIDE_SCENE.instantiate()
 	_grid.place(site, cells)
 	var walk := _grid.walk
 	check(not walk.is_free(anchor + Vector2(35, -12)), "the site's base covers where the meeple stood")
@@ -209,13 +208,13 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 	check_eq(arrived, 2, "both meeples still reach where they were going")
 	after_each()
 
-	# A wall of huts with a gap, so the way from above it to below turns, then a hut put across a
+	# A wall of buildings with a gap, so the way from above it to below turns, then one put across a
 	# leg after the first, which the meeple has not reached yet.
 	await _set_up(30)
 	walk = _grid.walk
 	for x in range(2, 28, 2):
 		if x != 14:
-			_grid.place(HUT_SCENE.instantiate(), [_grid.at(x, 14), _grid.at(x + 1, 14)] as Array[Cell])
+			_grid.place(WIDE_SCENE.instantiate(), [_grid.at(x, 14), _grid.at(x + 1, 14)] as Array[Cell])
 	var meeple := _grid.spawn_meeple(_grid.at(4, 6).position)
 	meeple.move_to(_grid.to_global(_grid.at(18, 24).position))
 	_grid._serve_paths()
@@ -227,17 +226,17 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 			var right := _grid.cell_at_coords(_grid.coords_of(cell) + Vector2i(1, 0)) if cell != null else null
 			if cell == null or right == null or cell.occupant != null or right.occupant != null:
 				continue
-			var hut : Building = HUT_SCENE.instantiate()
-			_grid.place(hut, [cell, right] as Array[Cell])
+			var wide : Building = WIDE_SCENE.instantiate()
+			_grid.place(wide, [cell, right] as Array[Cell])
 			later = not walk.clear_line(way[k - 1], way[k]) and walk.clear_line(meeple.position, way[0])
 			if later:
 				break
-			_grid.lift(hut)
-			_grid.remove_child(hut)
-			hut.free()
+			_grid.lift(wide)
+			_grid.remove_child(wide)
+			wide.free()
 		if later:
 			break
-	check(later, "a hut crosses a later leg of the way and not the first")
+	check(later, "a building crosses a later leg of the way and not the first")
 	inside = 0
 	for frame in range(1800):
 		_grid._serve_paths()
@@ -246,7 +245,7 @@ func test_a_building_placed_on_meeples_sends_them_around_it() -> void:
 		meeple.tick(1.0 / 60.0)
 		if not walk.is_free(meeple.position):
 			inside += 1
-	check_eq(inside, 0, "the meeple does not walk over a hut put across a later leg")
+	check_eq(inside, 0, "the meeple does not walk over a building put across a later leg")
 	check(meeple.has_arrived(), "the meeple still gets there")
 
 

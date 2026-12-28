@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://ehb66oqwp0qj" path="res://assets/Scripts/Buildings/road.gd" id="2_ycpgp"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bbtrr"]
-size = Vector2(7, 5)
+size = Vector2(8, 5)
 
 [node name="dirt_path" type="Sprite2D" unique_id=475432871 node_paths=PackedStringArray("area")]
 scale = Vector2(10, 10)

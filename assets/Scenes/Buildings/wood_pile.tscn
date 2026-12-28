@@ -41,7 +41,7 @@ size = Vector2(9, 9)
 z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
-offset = Vector2(-0.5, -2)
+offset = Vector2(0.5, -2)
 hframes = 45
 script = ExtResource("2_scr")
 kind = "wood"
@@ -53,11 +53,11 @@ min_to_start = Dictionary[String, int]({
 })
 required_town_hall_level = 2
 description = "Free meeples carry wood lying on the ground here."
-walk_cells = Array[Vector2i]([Vector2i(0, 0)])
+walk_cells = Array[Vector2i]([Vector2i(1, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1383702269]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1114214740]
-position = Vector2(-0.5, -2.5)
+position = Vector2(0.5, -2.5)
 shape = SubResource("RectangleShape2D_1")

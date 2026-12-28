@@ -14,6 +14,8 @@ const GROW_DURATION := 0.5
 @export var drops : Dictionary[PackedScene, int] = {}
 @export var food_cost := 0
 @export var hit_sound := &""
+## Pictures to choose from, all the same size, so not every one looks alike. Empty: always `texture`.
+@export var looks : Array[Texture2D] = []
 
 @export_group("Spawning")
 @export var target_count := 0
@@ -26,6 +28,8 @@ var standing : Standing
 var _job : Job = null
 
 func _ready() -> void:
+	if not looks.is_empty():
+		texture = texture_for(standing)
 	super()
 	# The grid finds trees and rocks under the mouse through its cells, and hovers and clicks them.
 	area.input_pickable = false
@@ -34,9 +38,10 @@ func _ready() -> void:
 func is_still() -> bool:
 	return _job == null and _tweens.values().all(func(tween : Tween) -> bool: return not tween.is_running())
 
-## The picture its row draws for `item` while it has no node.
-func texture_for(_item : Standing) -> Texture2D:
-	return texture
+## The picture of `item`, the same with and without a node. Its spot picks one of `looks`, so it stays
+## the same after a save without being kept in it.
+func texture_for(item : Standing) -> Texture2D:
+	return texture if looks.is_empty() else looks[hash(item.position) % looks.size()]
 
 func grow_in() -> void:
 	scale = _base_scale * Vector2(0.4, 0.05)
