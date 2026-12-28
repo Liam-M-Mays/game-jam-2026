@@ -43,7 +43,6 @@ stages_undrawn = true
 min_to_start = Dictionary[String, int]({
 "wood": 2
 })
-walk_cells = Array[Vector2i]([Vector2i(1, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1373903475]

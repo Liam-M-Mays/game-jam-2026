@@ -23,6 +23,10 @@ var _last_build_order := 0
 var _store_trips : Array[StoreJob] = []
 ## Set when builders may have become idle: offer them to the sites at the next match.
 var _offer_idle := false
+## The time match_jobs took, in microseconds, summed since the game started. Measured in debug builds only,
+## for the dev tools' Perf overlay.
+var match_usec := 0
+var _measure := OS.is_debug_build()
 ## The most drops one offer to idle builders asks for. The next offer comes CHANGED_EVERY_MS later.
 const IDLE_OFFER_BATCH := 8
 var _last_idle_offer := -Inventory.CHANGED_EVERY_MS
@@ -31,7 +35,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _process(_delta : float) -> void:
+	var started := Time.get_ticks_usec() if _measure else 0
 	match_jobs()
+	if _measure:
+		match_usec += Time.get_ticks_usec() - started
 	var now := Time.get_ticks_msec()
 	if _changed and now - _last_changed >= Inventory.CHANGED_EVERY_MS:
 		_changed = false
@@ -63,6 +70,14 @@ func note_build_order(order : int) -> void:
 
 func job_count() -> int:
 	return _pending.size() + _active.size()
+
+## The jobs no meeple has taken yet, oldest first. A copy, for the dev tools.
+func waiting_jobs() -> Array[Job]:
+	return _pending.duplicate()
+
+## How many worker slots wait for a free builder.
+func open_slot_count() -> int:
+	return _open_slots.size()
 
 ## The player's jobs that no meeple has taken yet.
 func waiting_player_jobs() -> int:

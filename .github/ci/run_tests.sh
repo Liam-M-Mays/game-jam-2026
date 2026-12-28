@@ -3,7 +3,7 @@
 #   GODOT="/path/to/Godot" bash .github/ci/run_tests.sh
 # Run only the test scripts whose path holds a text:
 #   GODOT="/path/to/Godot" bash .github/ci/run_tests.sh --only=job_matching
-# A test is a test_*.gd file under assets/ that extends GameTest (assets/Scripts/Dev/test_runner/).
+# A test is a test_*.gd file under assets/ or addons/ that extends GameTest (assets/Scripts/Dev/test_runner/).
 set -uo pipefail
 
 GODOT="${GODOT:-godot}"

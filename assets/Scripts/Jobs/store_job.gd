@@ -14,6 +14,12 @@ func _init(target_drop : ResourceDrop, target_site : Storage) -> void:
 	site = target_site
 	Inventory.set_claimed(_drop, true)
 
+func describe() -> String:
+	var where := site.display_name() if is_instance_valid(site) else "pile"
+	if _drop == null:
+		return "Store a drop in the %s" % where
+	return "Store %s in the %s%s" % [_drop.kind, where, ", carrying it" if _carrying else ""]
+
 func start(by : Meeple) -> void:
 	meeple = by
 	JobSystem.store_trip_started(self)

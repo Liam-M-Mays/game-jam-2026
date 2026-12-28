@@ -53,7 +53,6 @@ min_to_start = Dictionary[String, int]({
 "stone": 4
 })
 required_town_hall_level = 2
-walk_cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)])
 area = NodePath("Area2D")
 footprint = 2
 footprint_depth = 2

@@ -85,7 +85,7 @@ func is_building() -> bool:
 	return _preview != null or _laying_roads
 
 ## Lays roads of the road scene `scene`, such as the dirt path. Roads are free, and meeples walk faster on them and
-## prefer them on long trips. A drag that starts off this kind of road lays it, on grass or over another kind; one
+## go out of their way for them as far as it saves time. A drag that starts off this kind of road lays it, on grass or over another kind; one
 ## that starts on it takes it off. It stays on until Esc, a right click or the build button.
 func start_roads(scene : PackedScene) -> void:
 	var kind := grid.road_kind(scene)

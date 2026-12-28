@@ -31,7 +31,7 @@ func _input(event: InputEvent) -> void:
 		_set_mouse(true)
 		# A clicked button keeps focus in Godot; drop it so its highlight doesn't stay on.
 		if not event.pressed:
-			get_viewport().gui_release_focus.call_deferred()
+			_release_click_focus.call_deferred()
 	elif event is InputEventMouseMotion and event.relative.length() > MOUSE_JITTER:
 		_set_mouse(true)
 	elif event is InputEventJoypadButton and event.pressed:
@@ -62,6 +62,20 @@ func _set_mouse(on: bool) -> void:
 	else:
 		focus_default.call_deferred()
 	changed.emit(on)
+
+
+## True while a text box has the keyboard, like the dev console. Game keys that are read in `_input`
+## or by polling, which a text box cannot stop, check this so typing does not move the camera or build.
+func is_typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit
+
+
+## Drops the focus a click left behind. A text box under the mouse keeps it, so a click in it can type.
+func _release_click_focus() -> void:
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner is LineEdit and get_viewport().gui_get_hovered_control() == owner:
+		return
+	get_viewport().gui_release_focus()
 
 
 ## Later in the tree is drawn on top, so the last visible menu in the group is the one in front.

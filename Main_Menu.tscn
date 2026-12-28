@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://assets/Scenes/UI/settings_menu.tscn" id="11_setmenu"]
 [ext_resource type="Texture2D" uid="uid://c5jjd6navvb07" path="res://assets/Art/UI/settings_ui.png" id="12_newart"]
 [ext_resource type="Texture2D" uid="uid://c8g4e1jhi7wup" path="res://assets/Art/UI/Mighty_meeple_logo_andbutons.png" id="13_logo"]
+[ext_resource type="PackedScene" path="res://assets/Scenes/Dev/scenario_picker.tscn" id="14_scenarios"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_spy7q"]
 atlas = ExtResource("13_logo")
@@ -52,7 +53,7 @@ region = Rect2(44, 375, 40, 21)
 atlas = ExtResource("12_newart")
 region = Rect2(86, 375, 40, 21)
 
-[node name="MainMenu" type="Control" unique_id=952734818 node_paths=PackedStringArray("start_button", "continue_button", "ground_button", "credits_button", "quit_button", "settings_menu", "version_label")]
+[node name="MainMenu" type="Control" unique_id=952734818 node_paths=PackedStringArray("start_button", "continue_button", "ground_button", "credits_button", "quit_button", "settings_menu", "version_label", "scenarios_button", "scenario_picker")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -67,6 +68,8 @@ credits_button = NodePath("CreditsButton")
 quit_button = NodePath("QuitButton")
 settings_menu = NodePath("SettingsMenu")
 version_label = NodePath("VersionLabel")
+scenarios_button = NodePath("ScenariosButton")
+scenario_picker = NodePath("ScenarioPicker")
 
 [node name="Background" type="TextureRect" parent="." unique_id=727441147]
 layout_mode = 1
@@ -271,6 +274,17 @@ offset_bottom = 96.0
 theme_override_font_sizes/font_size = 28
 text = "Ground world"
 
+[node name="ScenariosButton" type="Button" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 1640.0
+offset_top = 108.0
+offset_right = 1880.0
+offset_bottom = 164.0
+tooltip_text = "Dev build only. Opens ready-made test worlds: a Town Hall level 1 to 5 village, thousands of meeples, every building and more."
+theme_override_font_sizes/font_size = 28
+text = "Dev scenarios"
+
 [node name="VersionLabel" type="Label" parent="." unique_id=1902648117]
 z_index = 5
 layout_mode = 1
@@ -293,4 +307,7 @@ vertical_alignment = 2
 
 [node name="SettingsMenu" parent="." unique_id=1902648114 instance=ExtResource("11_setmenu")]
 z_index = 10
+layout_mode = 1
+
+[node name="ScenarioPicker" parent="." instance=ExtResource("14_scenarios")]
 layout_mode = 1

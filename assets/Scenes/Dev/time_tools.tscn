@@ -1,0 +1,100 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/Scripts/Dev/time_tools.gd" id="1_time"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+allow_unpress = true
+
+[node name="TimeTools" type="Node2D" node_paths=PackedStringArray("page", "speed_label", "pause_button", "step_button", "speed_buttons")]
+script = ExtResource("1_time")
+title = "Time"
+page = NodePath("Page")
+speed_label = NodePath("Page/SpeedLabel")
+pause_button = NodePath("Page/Hold/Pause")
+step_button = NodePath("Page/Hold/Step")
+speed_buttons = NodePath("Page/Speeds")
+
+[node name="Page" type="VBoxContainer" parent="."]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="SpeedLabel" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.878, 0.541, 1)
+text = "Game speed: x1 (normal)"
+
+[node name="Hold" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="Pause" type="Button" parent="Page/Hold"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+tooltip_text = "Holds the game still. The camera, the menus and the dev tools keep working. Not the pause menu."
+focus_mode = 0
+text = "Pause"
+
+[node name="Step" type="Button" parent="Page/Hold"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Runs the game for one frame, then holds it still again. Works while paused."
+focus_mode = 0
+disabled = true
+text = "Step 1 frame"
+
+[node name="SpeedTitle" type="Label" parent="Page"]
+layout_mode = 2
+text = "Run faster"
+
+[node name="Speeds" type="HBoxContainer" parent="Page"]
+layout_mode = 2
+
+[node name="X1" type="Button" parent="Page/Speeds"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Normal speed, set by the dev tools. Press again to go back to the F key's speed."
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "x1"
+
+[node name="X2" type="Button" parent="Page/Speeds"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Twice as fast. Press again to go back to the F key's speed."
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "x2"
+
+[node name="X4" type="Button" parent="Page/Speeds"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "4 times as fast. Press again to go back to the F key's speed."
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "x4"
+
+[node name="X8" type="Button" parent="Page/Speeds"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "8 times as fast. Press again to go back to the F key's speed."
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "x8"
+
+[node name="X16" type="Button" parent="Page/Speeds"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "16 times as fast. Busy villages may not keep up. Press again to go back to the F key's speed."
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "x16"
+
+[node name="Note" type="Label" parent="Page"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "F or the speed button goes back to the normal speeds."
+autowrap_mode = 3

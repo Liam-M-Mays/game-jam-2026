@@ -3,8 +3,6 @@ class_name Grid
 
 const CELL := preload("res://assets/Scenes/Env/cell.tscn")
 const MEEPLE := preload("res://assets/Scenes/Meeple/meeple.tscn")
-const DEV_SPAWN_KEY := KEY_M
-const DEV_SPAWN_COUNT := 500
 const NEIGHBOURS : Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1),
 ]
@@ -27,6 +25,9 @@ const ROW_LEAN := 5
 @export var respawn_interval := 2.0
 
 @export var building_clearance := 4
+## How fast meeples walk through a building, as a share of their speed on open ground. It is the cost too: at 0.3
+## a building's cell counts as 3.3 cells, so they walk through one only when the way around is longer than that.
+@export_range(0.05, 1.0, 0.05) var building_speed := 0.3
 ## How long finding meeples' routes may take each frame, in milliseconds. Meeples whose turn has not come
 ## walk straight meanwhile when the line is clear, else stand and wait, usually a frame or two.
 @export var path_budget_ms := 1.0
@@ -115,6 +116,14 @@ var _round_radius := 0.0
 var walk : WalkGrid
 ## Meeples waiting for a route, served in turn at the start of each frame.
 var _path_queue : Array[Meeple] = []
+## How many routes have been searched for, and the time the route queue took in microseconds, since the world opened.
+## The dev tools read them.
+var paths_found := 0
+var path_usec := 0
+## The time the meeples took to move, work and draw, in microseconds, since the world opened. Measured in debug
+## builds only, for the dev tools' Perf overlay.
+var meeple_usec := 0
+var _measure := OS.is_debug_build()
 
 func _ready() -> void:
 	var started := Time.get_ticks_usec()
@@ -212,7 +221,7 @@ func keep_clear_around(building : Building) -> void:
 ## building's base steps off it.
 func spawn_meeple(at : Vector2) -> Meeple:
 	if walk != null:
-		at = walk.free_point(at)
+		at = walk.open_point(at)
 	var meeple := Meeple.new(self, _meeple_look, at)
 	_meeples.append(meeple)
 	JobSystem.add_worker(meeple)
@@ -261,13 +270,6 @@ func _unhandled_input(event : InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		for s in _hovered:
 			s.node._on_clicked()
-	var key := event as InputEventKey
-	if not OS.is_debug_build() or key == null or key.physical_keycode != DEV_SPAWN_KEY or not key.pressed or key.echo:
-		return
-	var hall := TownHall.find_town_hall()
-	if hall != null:
-		for i in range(DEV_SPAWN_COUNT):
-			hall.spawn_meeple()
 
 func cell_at(world_pos : Vector2) -> Cell:
 	return _cell_or_null(_coords_at(world_pos))
@@ -361,17 +363,38 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 	if obj is Building:
 		_wake_right_of(obj as Building)
 	if walk != null and obj.blocks_walking():
-		walk.add_base(obj)
-		_make_way(walk.base_box(obj))
+		walk.add_building(obj)
+		_make_way(obj)
 
-## Meeples standing on `box` step off it, and meeples whose way crosses it find a new one. Only the
-## meeples whose way is near the box are asked.
-func _make_way(box : Rect2) -> void:
-	if not box.has_area():
-		return
+## Meeples standing about on the new building `obj` walk off it, and meeples whose way crosses it find a new
+## one. Only the meeples whose way is near it are asked.
+func _make_way(obj : GridObject) -> void:
+	var box := Rect2(obj.position, Vector2.ZERO)
+	for cell in obj.cells:
+		box = box.expand(cell.position)
+	box = box.grow(cell_reach())
 	for meeple in _meeples:
 		if meeple.way_box.intersects(box):
 			meeple.make_way(box)
+
+## Every meeple on this grid, dead ones too until they have faded. Do not change the list.
+func meeples() -> Array[Meeple]:
+	return _meeples
+
+## How many trees, rocks and bushes stand on this grid.
+func standing_count() -> int:
+	var count := 0
+	for kind in _spawnables:
+		count += kind.count
+	return count
+
+## How many meeples wait for a route.
+func path_queue_size() -> int:
+	return _path_queue.size()
+
+## Where `meeple` is in the route queue, 0 first. -1 when it is not waiting.
+func path_queue_place(meeple : Meeple) -> int:
+	return _path_queue.find(meeple)
 
 ## Finds `meeple` a route when its turn comes, at the start of a frame. See WalkGrid.find_route.
 func queue_path(meeple : Meeple) -> void:
@@ -385,11 +408,13 @@ func _serve_paths() -> void:
 	var started := Time.get_ticks_usec()
 	var served := 0
 	while served < _path_queue.size():
-		_path_queue[served].find_path()
+		if _path_queue[served].find_path():
+			paths_found += 1
 		served += 1
 		if Time.get_ticks_usec() - started >= budget * 1000.0:
 			break
 	_path_queue = _path_queue.slice(served)
+	path_usec += Time.get_ticks_usec() - started
 
 ## Puts `obj` before the objects on its row that stand right of it, so the ones on the left draw behind.
 func _sort_into_row(obj : GridObject) -> void:
@@ -417,7 +442,7 @@ func road_kind(scene : PackedScene) -> int:
 		return -1
 	_road_kinds.append(road)
 	if walk != null:
-		walk.add_road_kind(road.speed, road.prefer)
+		walk.add_road_kind(road.speed)
 	return _road_kinds.size() - 1
 
 ## The copy of the scene of road kind `kind`, out of the tree.
@@ -486,7 +511,8 @@ func remove(obj : GridObject) -> void:
 ## Takes `obj` off its cells but keeps the node. `place` puts it down again, on the same cells or new ones.
 func lift(obj : GridObject) -> void:
 	if walk != null:
-		walk.remove_base(obj)
+		if obj.blocks_walking():
+			walk.remove_building(obj)
 	for cell in obj.cells:
 		cell.occupant = null
 		cell.highlight(0.0)
@@ -497,10 +523,10 @@ func lift(obj : GridObject) -> void:
 func _build_walk() -> void:
 	walk = WalkGrid.new()
 	for road in _road_kinds:
-		walk.add_road_kind(road.speed, road.prefer)
+		walk.add_road_kind(road.speed)
 	var all : Array[Vector2i] = []
 	all.assign(_coords_of.values())
-	walk.build(all, grid_size, _cell_scale)
+	walk.build(all, grid_size, _cell_scale, building_speed)
 
 func _build_cells() -> void:
 	for x in range(grid_size):
@@ -571,7 +597,8 @@ func _cell_position(x : int, y : int) -> Vector2:
 func _coords_at(world_pos : Vector2) -> Vector2i:
 	var pos : Vector2 = to_local(world_pos) - _cell_offset * _cell_scale
 	var y := roundi(pos.y / (_cell_scale.y * CELL_STEP.y))
-	var x := roundi((pos.x + ROW_LEAN * y * _cell_scale.x) / (_cell_scale.x * CELL_STEP.x))
+	# The side of a cell leans all the way down, not in steps of a row.
+	var x := roundi((pos.x + ROW_LEAN * _cell_scale.x * pos.y / (_cell_scale.y * CELL_STEP.y)) / (_cell_scale.x * CELL_STEP.x))
 	return Vector2i(x, y)
 
 func _cell_or_null(coords : Vector2i) -> Cell:
@@ -728,12 +755,15 @@ func _load_spawnables() -> Array[Spawnable]:
 
 func _process(delta : float) -> void:
 	_serve_paths()
+	var started := Time.get_ticks_usec() if _measure else 0
 	var i := 0
 	while i < _meeples.size():
 		if _meeples[i].tick(delta):
 			i += 1
 		else:
 			_meeples.remove_at(i)
+	if _measure:
+		meeple_usec += Time.get_ticks_usec() - started
 	_update_hover()
 	_sleep_still()
 	_regrow_asleep(delta)

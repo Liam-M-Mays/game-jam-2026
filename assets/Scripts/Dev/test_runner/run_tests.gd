@@ -7,7 +7,7 @@ extends Node
 ## Copied from the branch core-rewrite (game/dev/test_runner/).
 
 ## The folders that are searched for test scripts.
-const ROOTS: Array[String] = ["res://assets"]
+const ROOTS: Array[String] = ["res://assets", "res://addons"]
 ## A test script and a test method both start with this.
 const PREFIX := "test_"
 ## A run that takes longer than this many seconds is stopped as failed.
