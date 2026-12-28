@@ -4,6 +4,9 @@ class_name YardGround
 ## for the big ones. Grid asks `shade_at` once for each cell and hands the result to `show_lands`. The
 ## shader draws it, in the colours of the material. There is no ground picture.
 
+## What a cell is. NONE is a spot with no cell, past the edge of a round world, where nothing is drawn.
+enum Land { LIGHT, DARK, NONE }
+
 ## How quickly the land changes. A smaller number makes larger areas.
 @export_range(0.0005, 0.05, 0.0001) var frequency := 0.0022
 ## How much the noise changes a cell's shade. On the giant this is what bends the dark rim.
@@ -25,16 +28,20 @@ func start(world_seed : int) -> void:
 func shade_at(spot : Vector2, depth := 0.5) -> float:
 	return depth + _noise.get_noise_2dv(spot) * noise_strength
 
-## Draws the lands: `dark` has one byte a cell, row by row, `width` cells wide. 0 is light land.
-func show_lands(dark : PackedByteArray, width : int, grid : Node2D) -> void:
-	var picture := Image.create_from_data(width, dark.size() / width, false, Image.FORMAT_R8, dark)
+## The land of a cell with that shade.
+func land_of(shade : float) -> Land:
+	return Land.DARK if shade < dark_below else Land.LIGHT
+
+## Draws `lands`: one Land for each spot of the grid, row by row, `width` cells wide.
+func show_lands(lands : PackedByteArray, width : int, grid : Node2D) -> void:
+	var picture := Image.create_from_data(width, lands.size() / width, false, Image.FORMAT_R8, lands)
 	var map : ShaderMaterial = material.duplicate()
 	map.set_shader_parameter("lands", ImageTexture.create_from_image(picture))
 	map.set_shader_parameter("grid_origin", (to_local(grid.global_position) * scale).round())
 	material = map
 	$Yard.material = map
 
-## Gives a round world its shape. `outline` is the world's edge in art pixels around this node, which sits
-## in the middle of the world. The child Yard, a polygon, takes that shape.
+## Gives a round world room to be drawn: `outline` goes round all its cells, in art pixels around this node,
+## which sits in the middle of the world. The child Yard, a polygon, takes that shape, and the shader draws only the cells.
 func set_outline(outline : PackedVector2Array) -> void:
 	$Yard.polygon = outline

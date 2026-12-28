@@ -17,8 +17,10 @@ const CONSTRUCTION_GROUP := &"construction_sites"
 const COMING_DOWN_GROUP := &"_coming_down"
 ## How solid a building with no construction pictures looks between its first stage and its last.
 const UNDRAWN_OPACITY := 0.4
-const STAGE_FONT := preload("res://assets/Fonts/Undead Pixel 8.ttf")
-const STAGE_FONT_SIZE := 8
+## The number is a plain one, as it is only there until the pictures are drawn. It is made at this font size and
+## shown at STAGE_NUMBER_HEIGHT art pixels, so it stays smooth.
+const STAGE_FONT_SIZE := 64
+const STAGE_NUMBER_HEIGHT := 7.0
 const POP_RISE := 0.05
 const POP_FALL := 0.13
 const PAUSED_OUTLINE := Color(1.0, 0.85, 0.1)
@@ -116,14 +118,17 @@ func _update_stage_number(stage : int) -> void:
 		if _stage_number == null:
 			_stage_number = Label.new()
 			_stage_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_stage_number.add_theme_font_override("font", STAGE_FONT)
+			var font := SystemFont.new()
+			font.font_names = ["Helvetica", "Arial", "sans-serif"]
+			font.font_weight = 700
+			_stage_number.add_theme_font_override("font", font)
 			_stage_number.add_theme_font_size_override("font_size", STAGE_FONT_SIZE)
-			_stage_number.add_theme_color_override("font_outline_color", Color.BLACK)
-			_stage_number.add_theme_constant_override("outline_size", 2)
+			_stage_number.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			_stage_number.scale = Vector2.ONE * STAGE_NUMBER_HEIGHT / STAGE_FONT_SIZE
 			add_child(_stage_number)
 		_stage_number.text = str(last_stage() - stage)
 		_stage_number.size = _stage_number.get_minimum_size()
-		_stage_number.position = (_base_offset - _stage_number.size / 2.0).round()
+		_stage_number.position = _base_offset - _stage_number.size * _stage_number.scale / 2.0
 	if _stage_number != null:
 		_stage_number.visible = building
 
