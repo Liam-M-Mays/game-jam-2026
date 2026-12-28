@@ -5,8 +5,8 @@
 [resource]
 shader = ExtResource("1_shader")
 shader_parameter/grid_origin = Vector2(0, 0)
-shader_parameter/light_color = Color(0.38039216, 0.64705884, 0.24705882, 1)
-shader_parameter/light_shade = Color(0.3529412, 0.6, 0.22745098, 1)
+shader_parameter/light_color = Color(0.32941176, 0.56470588, 0.21176471, 1)
+shader_parameter/light_shade = Color(0.29803922, 0.51764706, 0.19215686, 1)
 shader_parameter/dark_color = Color(0.23921569, 0.43529412, 0.2627451, 1)
 shader_parameter/dark_shade = Color(0.21568628, 0.39607844, 0.23921569, 1)
 shader_parameter/shaded_cells = 0.42

@@ -1,12 +1,12 @@
 shader_type canvas_item;
 // The ground: every grid cell is light or dark land, in one flat colour, and some cells are a little darker.
-// YardGround gives it `lands`, a picture with one pixel a cell: 0 is light land, anything else dark.
+// YardGround gives it `lands`, a picture with one pixel a cell, holding a YardGround.Land.
 
 uniform sampler2D lands : filter_nearest, repeat_disable, hint_default_black;
 // Where the grid's cell (0, 0) is, in this ground's art pixels.
 uniform vec2 grid_origin = vec2(0.0);
-uniform vec3 light_color : source_color = vec3(0.3804, 0.6471, 0.2471);
-uniform vec3 light_shade : source_color = vec3(0.3529, 0.6, 0.2275);
+uniform vec3 light_color : source_color = vec3(0.3294, 0.5647, 0.2118);
+uniform vec3 light_shade : source_color = vec3(0.2980, 0.5176, 0.1922);
 uniform vec3 dark_color : source_color = vec3(0.2392, 0.4353, 0.2627);
 uniform vec3 dark_shade : source_color = vec3(0.2157, 0.3961, 0.2392);
 // The share of cells drawn in the darker shade of their land.
@@ -35,16 +35,21 @@ ivec2 cell_at(ivec2 pixel) {
 	return ivec2(floor((vec2(float(pixel.x + pixel.y), float(pixel.y)) + vec2(5.0, 3.0)) / vec2(8.0, 5.0) + 0.0001));
 }
 
-bool is_dark(ivec2 cell) {
-	return texelFetch(lands, clamp(cell, ivec2(0), textureSize(lands, 0) - 1), 0).r > 0.0;
+// 0 light, 1 dark, 2 no cell there.
+int land_of(ivec2 cell) {
+	return int(texelFetch(lands, clamp(cell, ivec2(0), textureSize(lands, 0) - 1), 0).r * 255.0 + 0.5);
 }
 
 void fragment() {
 	ivec2 pixel = ivec2(floor(yard_pos + 0.0001)) - ivec2(round(grid_origin));
+	int land = land_of(cell_at(pixel));
+	// The world ends with its last cells, so the edge has their shape.
+	if (land == 2) discard;
 	bool shaded = random(cell_at(pixel), 0) < shaded_cells;
 	// Each pixel looks at a spot near it, so where two lands meet the edge is rough and hides the cells' corners.
 	vec2 reach = vec2(edge_noise);
 	vec2 step_to = floor(vec2(random(pixel, 1), random(pixel, 2)) * (reach * 2.0 + 0.999)) - reach;
-	bool dark = is_dark(cell_at(pixel + ivec2(step_to)));
-	COLOR.rgb = dark ? (shaded ? dark_shade : dark_color) : (shaded ? light_shade : light_color);
+	int near = land_of(cell_at(pixel + ivec2(step_to)));
+	if (near != 2) land = near;
+	COLOR.rgb = land == 1 ? (shaded ? dark_shade : dark_color) : (shaded ? light_shade : light_color);
 }
