@@ -8,7 +8,7 @@ class_name YardGround
 enum Land { LIGHT, DARK, NONE }
 
 ## How quickly the land changes. A smaller number makes larger areas.
-@export_range(0.0005, 0.05, 0.0001) var frequency := 0.0022
+@export_range(0.0005, 0.05, 0.0001) var frequency := 0.0016
 ## How much the noise changes a cell's shade. On the giant this is what bends the dark rim.
 @export_range(0.0, 1.0, 0.01) var noise_strength := 0.5
 ## Cells with a shade below this are dark land.
@@ -23,10 +23,11 @@ func start(world_seed : int) -> void:
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.fractal_octaves = 3
 
-## The shade of the cell at `spot`, in art pixels from the grid's first cell: low is dark, high is light.
+## The shade of the cell at `coords`: low is dark, high is light. The noise is read by cell, as if the ground were
+## seen from right above, so each row moves along with the grid and the lands lean the way the cells do.
 ## `depth` is how far the cell is from the edge of the ground, 0 to 1, so an edge can be darker than the middle.
-func shade_at(spot : Vector2, depth := 0.5) -> float:
-	return depth + _noise.get_noise_2dv(spot) * noise_strength
+func shade_at(coords : Vector2i, depth := 0.5) -> float:
+	return depth + _noise.get_noise_2dv(coords * Grid.CELL_STEP.x) * noise_strength
 
 ## The land of a cell with that shade.
 func land_of(shade : float) -> Land:

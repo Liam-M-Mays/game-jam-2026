@@ -65,7 +65,8 @@ func after_each() -> void:
 	Inventory.reset()
 
 
-## Fills row `y` from `x` to `end` with buildings picked at random, side by side.
+## Fills row `y` from `x` to `end` with buildings picked at random, side by side. One that is 2 cells deep
+## reaches into the next row, and is left out where it does not fit.
 func _fill_row(y : int, x : int, end : int, gap_chance := 0.0) -> Array[Building]:
 	var placed : Array[Building] = []
 	while x < end:
@@ -74,9 +75,11 @@ func _fill_row(y : int, x : int, end : int, gap_chance := 0.0) -> Array[Building
 			building.free()
 			x += 1
 			continue
-		var cells : Array[Cell] = []
-		for i in range(building.footprint):
-			cells.append(_grid.at(x + i, y))
+		var cells := _grid._free_cells(Vector2i(x, y), building.footprint, building.footprint_depth)
+		if cells.is_empty():
+			building.free()
+			x += 1
+			continue
 		_grid.place(building, cells)
 		placed.append(building)
 		x += building.footprint

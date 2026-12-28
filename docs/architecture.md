@@ -974,7 +974,7 @@ classDiagram
     class YardGround {
         +frequency, noise_strength, dark_below
         +start(world_seed)
-        +shade_at(spot, depth): float
+        +shade_at(coords, depth): float
         +show_lands(dark, width, grid)
         +set_outline(outline)
     }
