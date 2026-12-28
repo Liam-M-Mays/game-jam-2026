@@ -2,15 +2,15 @@ extends Node2D
 class_name RoadLayer
 ## Draws every road of a grid in one node: above the grass, below the placement lights, buildings, trees and meeples.
 ## Each road cell draws the middle piece of its kind's art, plus a link to the road on its right and to the road below it,
-## in its kind's tint (see Road). Roads join only those four ways, because the art has no piece for the down-left neighbour.
+## in its kind's tint (see Road). Roads join only those four ways, because the art has no piece for the down-right neighbour.
 
 ## Each piece of a road's texture, as paths.png has them, and where its top-left corner goes, in art pixels from the cell's position.
 const MIDDLE := Rect2(5, 2, 5, 2)
 const MIDDLE_AT := Vector2(-3, -1)
-const RIGHT_LINK := Rect2(0, 2, 4, 2)
+const RIGHT_LINK := Rect2(0, 2, 5, 2)
 const RIGHT_LINK_AT := Vector2(1, -1)
 const DOWN_LINK := Rect2(11, 1, 6, 3)
-const DOWN_LINK_AT := Vector2(-1, 1)
+const DOWN_LINK_AT := Vector2(-6, 1)
 
 var _grid : Grid
 var _roads : Dictionary[Vector2i, int]

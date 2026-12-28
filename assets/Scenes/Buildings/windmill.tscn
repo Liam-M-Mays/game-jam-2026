@@ -120,12 +120,12 @@ footprint = 2
 [node name="Area2D" type="Area2D" parent="." unique_id=88545824]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=2085032327]
-position = Vector2(4.5, -9)
+position = Vector2(2.5, -9)
 shape = SubResource("RectangleShape2D_1")
 
 [node name="Wheel" type="Sprite2D" parent="." unique_id=1949943799]
 visible = false
-position = Vector2(4.5, -10.5)
+position = Vector2(2.5, -10.5)
 texture = ExtResource("1_tex")
 hframes = 16
 frame = 15

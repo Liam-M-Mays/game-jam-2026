@@ -1,11 +1,27 @@
 [gd_scene format=3 uid="uid://cciqa8ee7m64y"]
 
-[ext_resource type="Texture2D" uid="uid://bi6uuppyldmbr" path="res://assets/Res/trees.tres" id="1_brfkd"]
+[ext_resource type="Texture2D" uid="uid://c1cro4diydhdt" path="res://assets/Art/Environment/trees.png" id="1_brfkd"]
 [ext_resource type="Script" uid="uid://c3elx78jjhpbp" path="res://assets/Scripts/Resources/harvestable.gd" id="2_qgaf8"]
 [ext_resource type="PackedScene" uid="uid://gpbn4xm54dyl" path="res://assets/Scenes/Resources/Drops/wood.tscn" id="3_drop"]
 
+[sub_resource type="AtlasTexture" id="Look_0"]
+atlas = ExtResource("1_brfkd")
+region = Rect2(0, 0, 8, 9)
+
+[sub_resource type="AtlasTexture" id="Look_1"]
+atlas = ExtResource("1_brfkd")
+region = Rect2(8, 0, 8, 9)
+
+[sub_resource type="AtlasTexture" id="Look_2"]
+atlas = ExtResource("1_brfkd")
+region = Rect2(16, 0, 8, 9)
+
+[sub_resource type="AtlasTexture" id="Look_3"]
+atlas = ExtResource("1_brfkd")
+region = Rect2(24, 0, 8, 9)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_nafr4"]
-size = Vector2(5.000001, 7.0000005)
+size = Vector2(5, 9)
 
 [sub_resource type="Curve" id="Curve_spawn"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.25, 0), 0.0, 0.0, 0, 0, Vector2(0.6, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
@@ -14,21 +30,23 @@ point_count = 4
 [node name="Tree" type="Sprite2D" unique_id=1800998 node_paths=PackedStringArray("area")]
 z_index = 1
 scale = Vector2(10, 10)
-texture = ExtResource("1_brfkd")
-offset = Vector2(0, -3)
+texture = SubResource("Look_0")
+offset = Vector2(0, -3.5)
 script = ExtResource("2_qgaf8")
 hit_sound = &"axe"
+looks = Array[Texture2D]([SubResource("Look_0"), SubResource("Look_1"), SubResource("Look_2"), SubResource("Look_3")])
 area = NodePath("Area2D")
-wobbles_to_break = 2
+wobbles_to_break = 3
 drops = Dictionary[PackedScene, int]({ExtResource("3_drop"): 1})
 food_cost = 1
 target_count = 60
 respawn_chance = 1.0
 edge_distance_curve = SubResource("Curve_spawn")
+cluster_bonus = 0.3
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1707068377]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=547732979]
-position = Vector2(-0.49999994, -2.5)
+position = Vector2(-0.5, -3.5)
 scale = Vector2(0.99999976, 0.99999976)
 shape = SubResource("RectangleShape2D_nafr4")

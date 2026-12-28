@@ -61,13 +61,12 @@ func _free_spot(grid : Grid, width : int, depth := 1) -> Array[Cell]:
 func _barn_spot(grid : Grid, barn : Barn) -> Array[Cell]:
 	for y in range(grid.grid_size):
 		for x in range(grid.grid_size):
-			var anchor := grid.cell_at_coords(Vector2i(x, y))
-			var next := grid.cell_at_coords(Vector2i(x + 1, y))
-			if anchor == null or next == null or anchor.occupant != null or next.occupant != null:
+			var cells := grid._free_cells(Vector2i(x, y), barn.footprint, barn.footprint_depth)
+			if cells.is_empty():
 				continue
-			var area := barn.area_at(grid, anchor)
+			var area := barn.area_at(grid, cells[0])
 			if area.size() == barn.plot_offsets.size() and area.all(func(c : Cell) -> bool: return c.occupant == null and c.kept_for == null):
-				return [anchor, next]
+				return cells
 	return []
 
 

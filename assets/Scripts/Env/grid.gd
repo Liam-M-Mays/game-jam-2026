@@ -4,13 +4,17 @@ class_name Grid
 const CELL := preload("res://assets/Scenes/Env/cell.tscn")
 const MEEPLE := preload("res://assets/Scenes/Meeple/meeple.tscn")
 const NEIGHBOURS : Array[Vector2i] = [
-	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1),
+	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1),
 ]
 ## The two cells that touch a cell only at a corner, on the skewed grid. Not neighbours: nothing walks or grows across them.
-const CORNERS : Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, -1)]
+const CORNERS : Array[Vector2i] = [Vector2i(1, -1), Vector2i(-1, 1)]
 const CELL_OUTLINE : Array[Vector2] = [
-	Vector2(4, 2), Vector2(4, 1), Vector2(1, -2), Vector2(-5, -2), Vector2(-5, -1), Vector2(-2, 2),
+	Vector2(2, 2), Vector2(5, -1), Vector2(5, -2), Vector2(-2, -2), Vector2(-5, 1), Vector2(-5, 2),
 ]
+## The step from a cell to the one on its right, and to the row below, in art pixels. Each row also starts
+## ROW_LEAN pixels further left than the row above it, so the grid leans right at the top, like the art.
+const CELL_STEP := Vector2i(8, 5)
+const ROW_LEAN := 5
 
 @export var grid_size := 50
 @export var ground_sprites : Array[Sprite2D] = []
@@ -36,20 +40,23 @@ const CELL_OUTLINE : Array[Vector2] = [
 @export_group("")
 
 const SPAWN_ATTEMPTS := 100
-## How many cells left of a building a tree or rock can be and still reach under its art.
+## How many cells right of a building a tree or rock can be and still reach under its art.
 const PIN_REACH := 4
-## A cell covers 7 by 5 art pixels.
-const CELL_AREA := 35.0
-## The cells of the jam map on the giant. A round world gets more of each kind by its size compared to this.
-const JAM_CELLS := 2091
+## The cells on the giant. A round world gets more of each kind by its size compared to this.
+const GIANT_CELLS := 1818
 ## How many points along the edge of a round world get their own distance from the middle.
 const EDGE_POINTS := 360
+## How far the drawn area of a round world reaches past its edge, in art pixels, so its last cells are drawn whole.
+const OUTLINE_ROOM := 32.0
 ## While more than this many meeples wait for a route, as after loading a save, finding routes may
 ## take BUSY_PATH_BUDGET_MS a frame, so the queue empties.
 const PATH_BACKLOG := 30
 const BUSY_PATH_BUDGET_MS := 6.0
 ## The side of a bucket of trees, rocks and bushes, in cells. See AreaIndex.
 const STANDING_AREA_CELLS := 4
+## Where dark and light land are on the spawn curves of trees, rocks and bushes. The big ones grow at the low end, the small ones at the high end.
+const DARK_LAND := 0.15
+const LIGHT_LAND := 0.85
 
 class Spawnable:
 	var scene : PackedScene
@@ -71,6 +78,8 @@ var _cells : Array[Array] = []
 var _cell_scale : Vector2
 var _cell_offset : Vector2
 var _edge_distance := {}
+## The YardGround.Land of each spot of the grid, row by row. Empty when the ground is not a YardGround.
+var _lands := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
 var _spawnables : Array[Spawnable] = []
 var _spots : Array = []
@@ -98,7 +107,7 @@ var _reach_rows := 0
 ## Bushes that grow back while their row draws them.
 var _regrowing : Array[Standing] = []
 var _amount_scale := 1.0
-var _round_middle := Vector2.ZERO
+var _round_middle := Vector2i.ZERO
 var _round_radius := 0.0
 ## Where meeples can walk, and their routes. Null on test grids that skip _ready.
 var walk : WalkGrid
@@ -221,7 +230,7 @@ func cell_reach() -> float:
 
 ## The side of a square `cells` cells wide, in this grid's space.
 func area_size(cells : int) -> float:
-	return 7.0 * cells * _cell_scale.x
+	return CELL_STEP.x * cells * _cell_scale.x
 
 ## The free tree, rock or bush nearest `at`, in this grid's space, of a kind whose look `accept` takes.
 ## Null when there is none.
@@ -267,8 +276,8 @@ func cells_near(world_pos : Vector2, radius : float) -> Array[Cell]:
 	var found : Array[Cell] = []
 	var center := _coords_at(world_pos)
 	var local := to_local(world_pos)
-	var rows := ceili(radius / (_cell_scale.y * 5)) + 1
-	var columns := ceili(radius / (_cell_scale.x * 7)) + rows
+	var rows := ceili(radius / (_cell_scale.y * CELL_STEP.y)) + 1
+	var columns := ceili(radius / (_cell_scale.x * CELL_STEP.x)) + rows
 	for dy in range(-rows, rows + 1):
 		for dx in range(-columns, columns + 1):
 			var cell := _cell_or_null(center + Vector2i(dx, dy))
@@ -349,7 +358,7 @@ func place(obj : GridObject, cells : Array[Cell]) -> void:
 			remove_road(cell)
 	_sort_into_row(obj)
 	if obj is Building:
-		_wake_left_of(obj as Building)
+		_wake_right_of(obj as Building)
 	if walk != null and obj.blocks_walking():
 		walk.add_base(obj)
 		_make_way(walk.base_box(obj))
@@ -402,10 +411,10 @@ func _serve_paths() -> void:
 	_path_queue = _path_queue.slice(served)
 	path_usec += Time.get_ticks_usec() - started
 
-## Puts `obj` before the objects on its row that stand left of it, so the ones on the right draw behind.
+## Puts `obj` before the objects on its row that stand right of it, so the ones on the left draw behind.
 func _sort_into_row(obj : GridObject) -> void:
 	var coords : Vector2i = _coords_of[obj.cells[0]]
-	for x in range(coords.x - 1, -1, -1):
+	for x in range(coords.x + 1, grid_size):
 		var cell := _cell_or_null(Vector2i(x, coords.y))
 		var other : Object = cell.occupant if cell != null else null
 		if other is Standing:
@@ -530,50 +539,59 @@ func _add_cell(x : int, y : int) -> void:
 
 ## Makes a round world of about `world_cells` cells, with an uneven edge. The test is on the cell numbers
 ## only, so it stays fast at any size. Each cell gets the shade of the ground in place of its distance to
-## the edge, so the spawn curves put the big trees and rocks in the dark areas and the small ones in the light.
+## the edge, and is dark or light land by it (see YardGround).
 func _build_round_world() -> void:
-	var radius := sqrt(world_cells * CELL_AREA / PI)
+	# All of this is in cells, as if the world were seen from right above. The grid's lean then slants the whole world.
+	var radius := sqrt(world_cells / PI)
 	var noise := FastNoiseLite.new()
 	noise.seed = _rng.seed
 	var edge := PackedFloat32Array()
 	for i in range(EDGE_POINTS):
 		var direction := Vector2.from_angle(TAU * i / EDGE_POINTS)
 		edge.append(radius * (1.0 + edge_wobble * noise.get_noise_2dv(direction * 150.0)))
-	# In art pixels a cell sits at (7x + 5y, 5y). The middle is placed so every cell number is 0 or more.
-	var reach := radius * (1.0 + edge_wobble)
+	var reach := ceili(radius * (1.0 + edge_wobble))
 	var inner := radius * (1.0 - edge_wobble)
-	var rows := ceili(reach * 2.0 / 5.0) + 1
-	var middle := Vector2(reach + 5.0 * rows, reach)
-	grid_size = maxi(rows, ceili((middle.x + reach) / 7.0) + 1)
+	_round_middle = Vector2i(reach, reach)
+	_round_radius = radius
+	grid_size = reach * 2 + 1
+	_lands.resize(grid_size * grid_size)
+	_lands.fill(YardGround.Land.NONE)
 	for x in range(grid_size):
 		var column : Array = []
 		column.resize(grid_size)
 		_cells.append(column)
-	for y in range(rows):
-		for x in range(maxi(floori((middle.x - reach - 5 * y) / 7.0), 0), mini(ceili((middle.x + reach - 5 * y) / 7.0), grid_size)):
-			var offset := Vector2(7 * x + 5 * y, 5 * y) - middle
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var offset := Vector2(Vector2i(x, y) - _round_middle)
 			var distance := offset.length()
-			if distance < inner or distance < edge[posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)]:
+			if distance < inner or distance < edge[_edge_point(offset)]:
+				var shade := round_ground.shade_at(Vector2i(x, y))
 				_add_cell(x, y)
-	_round_middle = middle * _cell_scale
-	_round_radius = radius * _cell_scale.x
-	round_ground.global_position = to_global(_round_middle).round()
+				_edge_distance[Vector2i(x, y)] = shade
+				_lands[x + y * grid_size] = round_ground.land_of(shade)
+	var middle := to_global(_cell_position(_round_middle.x, _round_middle.y))
+	round_ground.global_position = middle.round()
+	# The outline's points are evenly spaced as seen on the screen, which the camera counts on.
 	var outline := PackedVector2Array()
 	for i in range(EDGE_POINTS):
-		var point := middle + Vector2.from_angle(TAU * i / EDGE_POINTS) * edge[i]
-		outline.append(to_global(point * _cell_scale) - round_ground.global_position)
-	round_ground.generate_round(_rng.seed, outline)
-	for cell : Cell in _coords_of:
-		_edge_distance[_coords_of[cell]] = round_ground.shade_at(to_global(cell.position))
-	_amount_scale = _coords_of.size() / float(JAM_CELLS)
+		var direction := Vector2.from_angle(TAU * i / EDGE_POINTS)
+		var on_grid := Vector2((direction.x + direction.y * ROW_LEAN / CELL_STEP.y) / CELL_STEP.x, direction.y / CELL_STEP.y)
+		outline.append(direction * (edge[_edge_point(on_grid)] / on_grid.length() + OUTLINE_ROOM))
+	round_ground.set_outline(outline)
+	round_ground.show_lands(_lands, grid_size, self)
+	_amount_scale = _coords_of.size() / float(GIANT_CELLS)
+
+## Which of the world's EDGE_POINTS lies in the direction of `offset`, in cells from the middle.
+func _edge_point(offset : Vector2) -> int:
+	return posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)
 
 func _cell_position(x : int, y : int) -> Vector2:
-	return Vector2((x * 7 + y * 5) * _cell_scale.x, y * 5 * _cell_scale.y)
+	return Vector2((x * CELL_STEP.x - y * ROW_LEAN) * _cell_scale.x, y * CELL_STEP.y * _cell_scale.y)
 
 func _coords_at(world_pos : Vector2) -> Vector2i:
 	var pos : Vector2 = to_local(world_pos) - _cell_offset * _cell_scale
-	var y := roundi(pos.y / (_cell_scale.y * 5))
-	var x := roundi((pos.x - 5 * y * _cell_scale.x) / (_cell_scale.x * 7))
+	var y := roundi(pos.y / (_cell_scale.y * CELL_STEP.y))
+	var x := roundi((pos.x + ROW_LEAN * y * _cell_scale.x) / (_cell_scale.x * CELL_STEP.x))
 	return Vector2i(x, y)
 
 func _cell_or_null(coords : Vector2i) -> Cell:
@@ -643,7 +661,14 @@ func _place_start_building() -> void:
 	if world_cells > 0:
 		spots = [_middle_of_light_area()]
 	else:
-		spots.sort_custom(func(a : Vector2i, b : Vector2i) -> bool: return _edge_distance[a] > _edge_distance[b])
+		# Many cells are equally far from the edge, so the one nearest the middle goes first.
+		var middle := Vector2.ZERO
+		for coords : Vector2i in spots:
+			middle += _cell_position(coords.x, coords.y) / spots.size()
+		spots.sort_custom(func(a : Vector2i, b : Vector2i) -> bool:
+			if _edge_distance[a] != _edge_distance[b]:
+				return _edge_distance[a] > _edge_distance[b]
+			return _cell_position(a.x, a.y).distance_squared_to(middle) < _cell_position(b.x, b.y).distance_squared_to(middle))
 	for coords in spots:
 		var cells := _free_cells(coords, building.footprint, building.footprint_depth)
 		if not cells.is_empty():
@@ -659,7 +684,7 @@ func _middle_of_light_area() -> Vector2i:
 	var best_shade := -INF
 	for coords : Vector2i in _edge_distance:
 		var shade : float = _edge_distance[coords]
-		if shade > best_shade and _cell_position(coords.x, coords.y).distance_to(_round_middle) < _round_radius * 0.5:
+		if shade > best_shade and Vector2(coords - _round_middle).length() < _round_radius * 0.5:
 			best = coords
 			best_shade = shade
 	return best
@@ -670,10 +695,19 @@ func _seed_world() -> void:
 	else:
 		_rng.randomize()
 	print("World seed: ", _rng.seed)
+	if round_ground != null:
+		round_ground.start(_rng.seed)
 	if ground_sprites.is_empty() or not ground_sprites[0] is YardGround:
 		return
+	# On the giant the land is darker towards the edge of its back.
 	var yard : YardGround = ground_sprites[0]
-	yard.generate(_rng.seed, _is_ground)
+	yard.start(_rng.seed)
+	_lands.resize(grid_size * grid_size)
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var shade := yard.shade_at(Vector2i(x, y), _edge_distance.get(Vector2i(x, y), 0.0))
+			_lands[x + y * grid_size] = yard.land_of(shade)
+	yard.show_lands(_lands, grid_size, self)
 
 func _generate_resources() -> void:
 	_spawnables = _load_spawnables()
@@ -706,7 +740,7 @@ func _load_spawnables() -> Array[Spawnable]:
 			s.template = template
 			var shape : CollisionShape2D = template.area.get_child(0)
 			s.hit_box = template.transform * template.area.transform * shape.transform * shape.shape.get_rect()
-			_reach_rows = maxi(_reach_rows, ceili(-s.hit_box.position.y / (_cell_scale.y * 5)))
+			_reach_rows = maxi(_reach_rows, ceili(-s.hit_box.position.y / (_cell_scale.y * CELL_STEP.y)))
 			list.append(s)
 		else:
 			template.free()
@@ -852,21 +886,22 @@ func _row(item : Standing) -> StandingRow:
 		_rows[item.position.y] = row
 	return _rows[item.position.y]
 
-## True when a building on the same row starts just right of `item` and its art reaches over it.
+## True when a building on the same row ends just left of `item` and its art reaches over it.
 ## Such a tree or rock keeps its node, so it still draws in front of the building as before.
 func _under_building(item : Standing) -> bool:
-	var coords : Vector2i = _coords_of[item.cells[-1]]
-	for x in range(coords.x + 1, coords.x + 1 + PIN_REACH):
+	var coords : Vector2i = _coords_of[item.cells[0]]
+	for x in range(coords.x - 1, coords.x - 1 - PIN_REACH, -1):
 		var cell := _cell_or_null(Vector2i(x, coords.y))
 		var building := cell.occupant as Building if cell != null else null
 		if building != null and building.position.y == item.position.y:
-			var item_right := item.position.x + item.kind.template.get_rect().end.x * item.kind.template.scale.x
-			return building.position.x + building.get_rect().position.x * building.scale.x < item_right
+			var item_left := item.position.x + item.kind.template.get_rect().position.x * item.kind.template.scale.x
+			return building.position.x + building.get_rect().end.x * building.scale.x > item_left
 	return false
 
-func _wake_left_of(building : Building) -> void:
+func _wake_right_of(building : Building) -> void:
 	var coords : Vector2i = _coords_of[building.cells[0]]
-	for x in range(coords.x - PIN_REACH, coords.x):
+	var end := coords.x + building.footprint
+	for x in range(end, end + PIN_REACH):
 		var cell := _cell_or_null(Vector2i(x, coords.y))
 		var item := cell.occupant as Standing if cell != null else null
 		if item != null and _under_building(item):
@@ -896,18 +931,24 @@ func _standing_under_mouse() -> Array[Standing]:
 	var mouse := get_local_mouse_position()
 	var center := _coords_at(get_global_mouse_position())
 	for dy in range(-1, _reach_rows + 1):
-		# Each row further down starts 5/7 of a cell further right.
-		for dx in range(-3 - dy, 3):
+		# Each row further down starts 5/8 of a cell further left.
+		for dx in range(-3, 3 + maxi(dy, 0)):
 			var cell := _cell_or_null(center + Vector2i(dx, dy))
 			var item := cell.occupant as Standing if cell != null else null
 			if item != null and not found.has(item) and item.kind.hit_box.has_point(mouse - item.position):
 				found.append(item)
 	return found
 
+## Where the cell at `coords` is on the spawn curves: dark or light land, or how far it is from the edge without a YardGround.
+func _land_at(coords : Vector2i) -> float:
+	if _lands.is_empty():
+		return _edge_distance[coords]
+	return DARK_LAND if _lands[coords.x + coords.y * grid_size] == YardGround.Land.DARK else LIGHT_LAND
+
 func _spawn_weight(s : Spawnable, coords : Vector2i) -> float:
 	var weight := 1.0
 	if s.curve != null:
-		weight *= maxf(s.curve.sample(_edge_distance[coords]), 0.0)
+		weight *= maxf(s.curve.sample(_land_at(coords)), 0.0)
 	if s.cluster_bonus != 0.0:
 		weight *= maxf(1.0 + s.cluster_bonus * _matching_neighbours(s, coords), 0.0)
 	return weight

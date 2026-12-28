@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm0ww7kvq7un2"
-path="res://.godot/imported/House_buildstates.png-431d2e29e5729e0cfd760b203b007e62.ctex"
+uid="uid://f2rt1ogtoaos"
+path="res://.godot/imported/cell.png-9d93b75147448244adfd6c42ad932aa8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/House_buildstates.png"
-dest_files=["res://.godot/imported/House_buildstates.png-431d2e29e5729e0cfd760b203b007e62.ctex"]
+source_file="res://assets/Art/Environment/cell.png"
+dest_files=["res://.godot/imported/cell.png-9d93b75147448244adfd6c42ad932aa8.ctex"]
 
 [params]
 

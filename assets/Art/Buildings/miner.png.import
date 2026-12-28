@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drxvj2eeilswi"
-path="res://.godot/imported/lumberjack_build.png-e4d64c621cfe70c999b16d7ad4891b1f.ctex"
+uid="uid://don8wnb1taky0"
+path="res://.godot/imported/miner.png-e430267a5f5d7b2fb9e1965d9f58def6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/lumberjack_build.png"
-dest_files=["res://.godot/imported/lumberjack_build.png-e4d64c621cfe70c999b16d7ad4891b1f.ctex"]
+source_file="res://assets/Art/Buildings/miner.png"
+dest_files=["res://.godot/imported/miner.png-e430267a5f5d7b2fb9e1965d9f58def6.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bycvjokbbgjy4"
-path="res://.godot/imported/barn_build.png-4d989b56dd2ae4aff8a8d05d528e0a86.ctex"
+uid="uid://bofjb87t2kwdq"
+path="res://.godot/imported/hut.png-d0cb19d3a263a3b9e2381294c4e5620a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/barn_build.png"
-dest_files=["res://.godot/imported/barn_build.png-4d989b56dd2ae4aff8a8d05d528e0a86.ctex"]
+source_file="res://assets/Art/Buildings/hut.png"
+dest_files=["res://.godot/imported/hut.png-d0cb19d3a263a3b9e2381294c4e5620a.ctex"]
 
 [params]
 

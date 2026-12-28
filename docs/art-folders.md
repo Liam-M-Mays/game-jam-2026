@@ -4,6 +4,8 @@
 
 **Why:** if nothing in the game points at `ART/`, a change there cannot break the game. That lets art-only pull requests skip review and merge by themselves.
 
+Which sprites are new and which are still the old ones: [art-overhaul.md](art-overhaul.md).
+
 ## Where it stands today
 
 The split is done in the game files (#55):

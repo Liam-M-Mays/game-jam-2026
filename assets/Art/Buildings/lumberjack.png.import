@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vlhj52cfknay"
-path="res://.godot/imported/Grid_outline.png-348a3a60171ce27dd295a8561acecbfc.ctex"
+uid="uid://dwt8k33k2gpeh"
+path="res://.godot/imported/lumberjack.png-e1182809ef90834ccce2180d819a286c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Environment/Grid_outline.png"
-dest_files=["res://.godot/imported/Grid_outline.png-348a3a60171ce27dd295a8561acecbfc.ctex"]
+source_file="res://assets/Art/Buildings/lumberjack.png"
+dest_files=["res://.godot/imported/lumberjack.png-e1182809ef90834ccce2180d819a286c.ctex"]
 
 [params]
 

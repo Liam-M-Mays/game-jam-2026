@@ -9,7 +9,6 @@ const BUILDINGS: Array[PackedScene] = [
 	preload("res://assets/Scenes/Buildings/miner.tscn"),
 	preload("res://assets/Scenes/Buildings/barn.tscn"),
 	preload("res://assets/Scenes/Buildings/farm.tscn"),
-	preload("res://assets/Scenes/Buildings/stone_hut.tscn"),
 	preload("res://assets/Scenes/Buildings/silo.tscn"),
 	preload("res://assets/Scenes/Buildings/windmill.tscn"),
 	preload("res://assets/Scenes/Buildings/statue.tscn"),

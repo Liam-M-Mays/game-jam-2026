@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cpy6mtl1xpjh8"]
 
-[ext_resource type="Texture2D" uid="uid://dfv2bp6ysarbr" path="res://assets/Art/Buildings/new_hut_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://bofjb87t2kwdq" path="res://assets/Art/Buildings/hut.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://calo5niqysa1e" path="res://assets/Scripts/Buildings/hut.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 
@@ -36,14 +36,14 @@ z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
 offset = Vector2(0, -3)
-hframes = 4
 script = ExtResource("2_scr")
 description = "A home for one meeple, who moves in as soon as it's finished."
 frames = Array[ExtResource("3_phase")]([SubResource("Frame_0"), SubResource("Frame_1"), SubResource("Frame_2"), SubResource("Frame_3")])
+stages_undrawn = true
 min_to_start = Dictionary[String, int]({
 "wood": 2
 })
-walk_cells = Array[Vector2i]([Vector2i(0, 0)])
+walk_cells = Array[Vector2i]([Vector2i(1, 0)])
 area = NodePath("Area2D")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1373903475]

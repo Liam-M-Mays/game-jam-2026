@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ctvpxvvq7sjvm"]
 
-[ext_resource type="Texture2D" uid="uid://bycvjokbbgjy4" path="res://assets/Art/Buildings/barn_build.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://ylrqlpqnx7ya" path="res://assets/Art/Buildings/barn.png" id="1_tex"]
 [ext_resource type="Script" uid="uid://c5be5uborrvaj" path="res://assets/Scripts/Buildings/barn.gd" id="2_scr"]
 [ext_resource type="Script" uid="uid://cyj5e8cr4hrge" path="res://assets/Scripts/Buildings/build_frame.gd" id="3_phase"]
 [ext_resource type="PackedScene" uid="uid://mv7buf160tw2" path="res://assets/Scenes/Buildings/farm.tscn" id="4_farm"]
@@ -36,30 +36,31 @@ costs = Dictionary[String, int]({
 })
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
-size = Vector2(9, 8)
+size = Vector2(15, 13)
 
 [node name="barn" type="Sprite2D" unique_id=1866275440 node_paths=PackedStringArray("area")]
 z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
-offset = Vector2(3.5, -3)
-hframes = 5
+offset = Vector2(0.5, -0.5)
 script = ExtResource("2_scr")
 description = "Lets you build farms and silos in the area around it. Its worker harvests the farms."
 worker_slots = 1
 farm_scene = ExtResource("4_farm")
 frames = Array[ExtResource("3_phase")]([SubResource("Frame_0"), SubResource("Frame_1"), SubResource("Frame_2"), SubResource("Frame_3"), SubResource("Frame_4")])
+stages_undrawn = true
 min_to_start = Dictionary[String, int]({
 "stone": 4
 })
 required_town_hall_level = 2
-walk_cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0)])
+walk_cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)])
 area = NodePath("Area2D")
 footprint = 2
+footprint_depth = 2
 hoverable = false
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1209724057]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1663955678]
-position = Vector2(3.5, -3)
+position = Vector2(0.5, -0.5)
 shape = SubResource("RectangleShape2D_1")

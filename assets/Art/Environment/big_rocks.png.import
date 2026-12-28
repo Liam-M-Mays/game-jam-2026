@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfv2bp6ysarbr"
-path="res://.godot/imported/new_hut_build.png-c8a8b6caa5588247896a9bdf0b4ef987.ctex"
+uid="uid://iwvayflort7c"
+path="res://.godot/imported/big_rocks.png-2c3f44755a2daa6dea06a2e8685fc680.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Art/Buildings/new_hut_build.png"
-dest_files=["res://.godot/imported/new_hut_build.png-c8a8b6caa5588247896a9bdf0b4ef987.ctex"]
+source_file="res://assets/Art/Environment/big_rocks.png"
+dest_files=["res://.godot/imported/big_rocks.png-2c3f44755a2daa6dea06a2e8685fc680.ctex"]
 
 [params]
 

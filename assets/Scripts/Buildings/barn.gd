@@ -4,12 +4,14 @@ class_name Barn
 const GROUP := &"barns"
 
 @export var base_slots := 3
+## The cells around the barn that farms and silos can go on, counted from its back-left cell.
 @export var plot_offsets : Array[Vector2i] = [
 	Vector2i(0, -2), Vector2i(1, -2),
 	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(2, -1),
-	Vector2i(-1, 0), Vector2i(2, 0),
-	Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1),
-	Vector2i(0, 2), Vector2i(1, 2),
+	Vector2i(-2, 0), Vector2i(-1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	Vector2i(-2, 1), Vector2i(-1, 1), Vector2i(2, 1), Vector2i(3, 1),
+	Vector2i(-1, 2), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2),
+	Vector2i(0, 3), Vector2i(1, 3),
 ]
 
 ## What placing this barn goes on to place.
