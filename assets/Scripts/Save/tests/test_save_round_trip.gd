@@ -10,6 +10,7 @@ const WOOD_PILE := preload("res://assets/Scenes/Buildings/wood_pile.tscn")
 const BARN := preload("res://assets/Scenes/Buildings/barn.tscn")
 const FARM := preload("res://assets/Scenes/Buildings/farm.tscn")
 const LUMBERJACK := preload("res://assets/Scenes/Buildings/lumberjack.tscn")
+const DIRT_PATH := preload("res://assets/Scenes/Buildings/dirt_path.tscn")
 const TEST_PATH := "user://test_savegame.dat"
 
 var _level : Node
@@ -104,6 +105,8 @@ func _build_village(grid : Grid) -> void:
 	meeple.restore_body_color(Color(0.2, 0.4, 0.6))
 	var moved := _place_done(grid, LUMBERJACK)
 	moved.rebuild_at(grid, _free_spot(grid, moved.footprint, moved.footprint_depth))
+	for cell in _free_spot(grid, 3):
+		grid.add_road(cell, grid.road_kind(DIRT_PATH))
 
 
 ## Puts the parts of a save in a fixed order, and leaves out what moves on its own every frame.
@@ -116,6 +119,8 @@ func _comparable(data : Dictionary) -> Dictionary:
 	buildings.sort_custom(func(a, b) -> bool: return str(a["cells"]) < str(b["cells"]))
 	var drops : Array = data["drops"].map(func(d) -> String: return d["kind"])
 	drops.sort()
+	var roads : Array = data["roads"].duplicate()
+	roads.sort()
 	return {
 		"seed": data["seed"],
 		"stored": data["stored"],
@@ -123,6 +128,7 @@ func _comparable(data : Dictionary) -> Dictionary:
 		"buildings": buildings,
 		"meeples": meeples,
 		"drops": drops,
+		"roads": roads,
 	}
 
 
@@ -152,6 +158,8 @@ func test_a_loaded_village_matches_the_saved_one() -> void:
 	check_eq(after["buildings"], before["buildings"], "same buildings, stages, stock, growth and level")
 	check_eq(after["meeples"], before["meeples"], "same meeples, colours and workplaces")
 	check_eq(after["drops"], before["drops"], "same drops on the ground")
+	check_eq(after["roads"].size(), 3, "the roads are saved")
+	check_eq(after["roads"], before["roads"], "same roads")
 	check_eq(TownHall.current_level(), 2, "the Town Hall keeps its level")
 	var sites := grid.get_children().filter(func(n : Node) -> bool: return n is Building and (n as Building).moved_from() != null)
 	check_eq(sites.size(), 1, "the moved lumberjack's site still takes its drops from the old one")

@@ -13,6 +13,10 @@ const HOVER_CELL_ALPHA := 0.5
 @export_range(1, 4) var footprint_depth := 1
 @export var effect_offset := Vector2.ZERO
 @export var hoverable := true
+## The fine cells meeples walk around. Each cell of the footprint has two fine columns and two fine rows
+## (see WalkGrid), so x runs from 0 to 2 * footprint - 1 and y from 0 to 2 * footprint_depth - 1, counted
+## from the first cell, the back-left one. Fine cells off the footprint block nothing. Empty: meeples walk over it.
+@export var walk_cells : Array[Vector2i] = []
 
 var grid : Grid
 var cells : Array[Cell] = []
@@ -35,6 +39,10 @@ func _ready() -> void:
 
 func _on_clicked() -> void:
 	pass
+
+## True when meeples walk around part of this object: its walk_cells.
+func blocks_walking() -> bool:
+	return not walk_cells.is_empty()
 
 func set_selected(on : bool, tint := Color.WHITE) -> void:
 	material.set_shader_parameter("selected", on)
