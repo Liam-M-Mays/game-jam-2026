@@ -545,11 +545,10 @@ func _build_round_world() -> void:
 		_cells.append(column)
 	for y in range(rows):
 		for x in range(maxi(floori((middle.x - reach + ROW_LEAN * y) / width), 0), mini(ceili((middle.x + reach + ROW_LEAN * y) / width), grid_size)):
-			var spot := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y)
-			var offset := spot - middle
+			var offset := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y) - middle
 			var distance := offset.length()
 			if distance < inner or distance < edge[posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)]:
-				var shade := round_ground.shade_at(spot)
+				var shade := round_ground.shade_at(Vector2i(x, y))
 				_add_cell(x, y)
 				_edge_distance[Vector2i(x, y)] = shade
 				_lands[x + y * grid_size] = round_ground.land_of(shade)
@@ -684,8 +683,7 @@ func _seed_world() -> void:
 	_lands.resize(grid_size * grid_size)
 	for y in range(grid_size):
 		for x in range(grid_size):
-			var spot := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y)
-			var shade := yard.shade_at(spot, _edge_distance.get(Vector2i(x, y), 0.0))
+			var shade := yard.shade_at(Vector2i(x, y), _edge_distance.get(Vector2i(x, y), 0.0))
 			_lands[x + y * grid_size] = yard.land_of(shade)
 	yard.show_lands(_lands, grid_size, self)
 

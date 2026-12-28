@@ -42,7 +42,7 @@ size = Vector2(15, 13)
 z_index = 1
 scale = Vector2(10, 10)
 texture = ExtResource("1_tex")
-offset = Vector2(4.5, -5.5)
+offset = Vector2(0.5, -0.5)
 script = ExtResource("2_scr")
 description = "Lets you build farms and silos in the area around it. Its worker harvests the farms."
 worker_slots = 1
@@ -53,13 +53,14 @@ min_to_start = Dictionary[String, int]({
 "stone": 4
 })
 required_town_hall_level = 2
-walk_cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0)])
+walk_cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)])
 area = NodePath("Area2D")
 footprint = 2
+footprint_depth = 2
 hoverable = false
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1209724057]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=1663955678]
-position = Vector2(4.5, -5.5)
+position = Vector2(0.5, -0.5)
 shape = SubResource("RectangleShape2D_1")
