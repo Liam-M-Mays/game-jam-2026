@@ -129,6 +129,18 @@ func test_a_path_is_worth_the_time_it_saves() -> void:
 	check(walk.find_route(from, to)["points"].size() <= 3, "at 1.05 times the speed it walks straight")
 
 
+func test_a_short_trip_takes_the_path_beside_it() -> void:
+	await _set_up(30)
+	var walk := _grid.walk
+	walk.add_road_kind(1.5)
+	for x in range(10, 16):
+		walk.set_road(Vector2i(x, 10), 0)
+	var meeple := _grid.spawn_meeple(_grid.at(10, 9).position)
+	meeple.move_to(_grid.to_global(_grid.at(15, 9).position))
+	_grid._serve_paths()
+	check(meeple._path_ground.has(WalkGrid.ROAD), "it steps over to a path one cell away")
+
+
 func test_a_building_placed_in_the_way_sends_meeples_around_it() -> void:
 	await _set_up(30)
 	var idle := _grid.spawn_meeple(_grid.at(15, 10).position)

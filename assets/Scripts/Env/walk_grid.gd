@@ -28,9 +28,7 @@ const ROAD_LINKS : Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(
 ## The side of a bucket of road cells, in cells, for finding the nearest road.
 const ROAD_BUCKET := 8
 ## How far from the start and from the goal a trip looks for a road, in cells.
-const ROAD_REACH := 10.0
-## Trips shorter than this many cells do not look for a road that is not on their way.
-const ROAD_MIN_TRIP := 6.0
+const ROAD_REACH := 12.0
 ## How many rings of cells a search for the nearest open cell looks through.
 const OPEN_RINGS := 8
 ## A cell that is not anywhere.
@@ -61,9 +59,10 @@ var _run_b := PackedInt32Array()
 var _run_part := PackedInt32Array()
 var _road_graph := AStar2D.new()
 var _road_buckets : Dictionary[Vector2i, Array] = {}
-## Which roads are joined, by cell. Made again, when asked for, after a road comes or goes.
-var _road_groups : Dictionary[Vector2i, int] = {}
 var _road_groups_dirty := true
+## The middles of the road cells in each bucket, by the group of joined roads they are in, for finding the nearest
+## road. Made again, when asked for, after a road comes or goes.
+var _road_spots : Dictionary[Vector2i, Dictionary] = {}
 
 ## Makes the walk grid of a world whose cells are at `cells`, on a grid `grid_size` cells wide whose cells are
 ## drawn at `cell_scale`. Meeples walk through buildings at `building_speed` times their speed.
@@ -194,7 +193,7 @@ func straight_way(from : Vector2, to : Vector2) -> Dictionary:
 ## True when another way than the straight line, which takes `time` (see line_time), might be quicker: a
 ## building or the edge of the world is in the way, or a road is near enough to help.
 func may_find_quicker(from : Vector2, to : Vector2, time : float) -> bool:
-	return time > from.distance_to(to) * 1.001 or not _road_ends(from, to, time).is_empty()
+	return time > from.distance_to(to) * 1.001 or not _roads_for(from, to, time).is_empty()
 
 ## The quickest way from `from` to `to`: `points` to walk to in turn, the last one `to`, and for each, `ground`:
 ## what the meeple walks over on the way to it, which gives its speed (see `speeds`). When `to` cannot be
@@ -211,11 +210,12 @@ func find_route(from : Vector2, to : Vector2) -> Dictionary:
 			if around_time < time:
 				way = around
 				time = around_time
-		var ends := _road_ends(from, to, time)
-		if not ends.is_empty():
-			var by_road := _pulled(_by_road(from, to, ends))
-			if _way_time(by_road) < time:
+		for ends in _roads_for(from, to, time):
+			var by_road := _pulled(_by_road(from, to, cell_of(ends[0]), cell_of(ends[1])))
+			var road_time := _way_time(by_road)
+			if road_time < time:
 				way = by_road
+				time = road_time
 	var points := PackedVector2Array()
 	var ground := PackedByteArray()
 	for i in range(1, way.size()):
@@ -326,89 +326,120 @@ func _search(from : Vector2, to : Vector2) -> PackedVector2Array:
 	way.append(to)
 	return way
 
-## The way from `from` to the road cell `ends[0]`, along the roads to `ends[1]`, and on to `to`.
-func _by_road(from : Vector2, to : Vector2, ends : Array[Vector2i]) -> PackedVector2Array:
+## The quickest way from `from` to `to` along the roads between the road cells `enter` and `leave`. It joins and
+## leaves the road where that is quickest, not at those cells: it is often better to cut ahead to a spot further along.
+func _by_road(from : Vector2, to : Vector2, enter : Vector2i, leave : Vector2i) -> PackedVector2Array:
 	# The faster roads cost less in the graph, so this is the quickest way along them.
-	var along := _road_graph.get_point_path(ends[0].x + ends[0].y * _size, ends[1].x + ends[1].y * _size)
-	if along.size() < 2:
+	var along := _road_graph.get_point_path(enter.x + enter.y * _size, leave.x + leave.y * _size)
+	var walked := 0.0
+	var first := 0
+	var best_first := INF
+	var last := 0
+	var best_last := INF
+	for i in range(along.size()):
+		if i > 0:
+			walked += along[i - 1].distance_to(along[i]) / speeds[on(cell_of(along[i]))]
+		# Joining here takes the walk to it, and saves the road before it. Leaving here is the other way round.
+		var join := from.distance_to(along[i]) - walked
+		if join < best_first:
+			best_first = join
+			first = i
+		var off := walked + along[i].distance_to(to)
+		if off < best_last:
+			best_last = off
+			last = i
+	if first >= last:
 		return PackedVector2Array([from, to])
-	var way := _leg_to_road(from, along[0])
-	for i in range(1, along.size() - 1):
+	var way := _leg_to_road(from, along[first])
+	for i in range(first + 1, last):
 		# In between, only the corners and the points where the kind of road changes.
 		if not (along[i] - along[i - 1]).is_equal_approx(along[i + 1] - along[i]) or on(cell_of(along[i])) != on(cell_of(along[i + 1])):
 			way.append(along[i])
-	var last := _leg_to_road(along[-1], to)
-	way.append_array(last)
+	way.append_array(_leg_to_road(along[last], to))
 	return way
 
 func _leg_to_road(from : Vector2, to : Vector2) -> PackedVector2Array:
 	return PackedVector2Array([from, to]) if clear_line(from, to) else _search(from, to)
 
-## The road cells where a trip from `from` to `to` would join and leave the roads, when that might take less
-## than `time`. Empty otherwise. It guesses the way along the roads as straight and on the fastest road, so it
-## never turns down a quicker way.
-func _road_ends(from : Vector2, to : Vector2, time : float) -> Array[Vector2i]:
-	if _road_buckets.is_empty() or from.distance_to(to) < ROAD_MIN_TRIP * _cell_length:
-		return []
-	var enter := _nearest_road(from)
-	if enter == NOWHERE:
-		return []
-	var leave := _nearest_road(to)
-	if leave == NOWHERE or enter == leave:
-		return []
+## Every road that might get from `from` to `to` in less than `time`: for each, the middle of its
+## cell nearest the start and of its cell nearest the goal. Roads that are not joined are tried one by one.
+func _roads_for(from : Vector2, to : Vector2, time : float) -> Array[Array]:
+	var found : Array[Array] = []
+	if _road_buckets.is_empty() or _fastest <= 1.0:
+		return found
 	if _road_groups_dirty:
 		_group_roads()
-	if _road_groups[enter] != _road_groups[leave]:
-		return []
-	var on_at := _middle(enter)
-	var off_at := _middle(leave)
-	if from.distance_to(on_at) + on_at.distance_to(off_at) / _fastest + off_at.distance_to(to) >= time:
-		return []
-	return [enter, leave]
+	# Going to a road and from it must take less than the whole trip does now.
+	var reach := minf(ROAD_REACH * _cell_length, time)
+	var starts := _roads_near(from, reach)
+	if starts.is_empty():
+		return found
+	var goals := _roads_near(to, reach)
+	var length := from.distance_to(to)
+	for group : int in starts:
+		if not goals.has(group) or starts[group] == goals[group]:
+			continue
+		# At best only the ground up to the road and from it is walked at normal speed.
+		var off := from.distance_to(starts[group]) + goals[group].distance_to(to)
+		if off + maxf(length - off, 0.0) / _fastest < time:
+			found.append([starts[group], goals[group]])
+	return found
 
-## The road cell nearest `at`, within ROAD_REACH cells, or NOWHERE.
-func _nearest_road(at : Vector2) -> Vector2i:
+## The middle of the cell nearest `at` of each road within `reach`, by the road's group.
+func _roads_near(at : Vector2, reach : float) -> Dictionary[int, Vector2]:
+	var nearest : Dictionary[int, Vector2] = {}
+	var distances : Dictionary[int, float] = {}
 	var coords := cell_of(at)
-	if on(coords) >= ROAD and on(coords) != NONE:
-		return coords
-	var home := Vector2i(floori(coords.x / float(ROAD_BUCKET)), floori(coords.y / float(ROAD_BUCKET)))
-	var reach := ROAD_REACH * _cell_length
-	var best := NOWHERE
-	var best_distance := reach * reach
-	var row := _from_cells.y.y
-	for ring in range(ceili(reach / (ROAD_BUCKET * row)) + 2):
-		for by in range(home.y - ring, home.y + ring + 1):
-			for bx in range(home.x - ring, home.x + ring + 1):
-				if maxi(absi(bx - home.x), absi(by - home.y)) != ring:
-					continue
-				for road_cell : Vector2i in _road_buckets.get(Vector2i(bx, by), []):
-					var distance := _middle(road_cell).distance_squared_to(at)
-					if distance < best_distance:
-						best_distance = distance
-						best = road_cell
-		# Every road in the next ring is at least about this far away.
-		var next := ring * ROAD_BUCKET * row
-		if best != NOWHERE and best_distance < next * next:
-			break
-	return best
+	var rows := ceili(reach / _from_cells.y.y)
+	# A row further down starts further left, so the columns to look through reach further the more rows there are.
+	var columns := ceili((reach + rows * absf(_from_cells.y.x)) / _cell_length)
+	# From the middle of a bucket to its furthest corner.
+	var half := (_from_cells.x - _from_cells.y).length() * ROAD_BUCKET * 0.5
+	var own := Vector2i(floori(coords.x / float(ROAD_BUCKET)), floori(coords.y / float(ROAD_BUCKET)))
+	# Its own bucket first, as a road found near rules out most of the others.
+	_nearest_in(own, at, 0.0, reach, nearest, distances)
+	for by in range(floori((coords.y - rows) / float(ROAD_BUCKET)), floori((coords.y + rows) / float(ROAD_BUCKET)) + 1):
+		for bx in range(floori((coords.x - columns) / float(ROAD_BUCKET)), floori((coords.x + columns) / float(ROAD_BUCKET)) + 1):
+			var bucket := Vector2i(bx, by)
+			if bucket != own and _road_spots.has(bucket):
+				var middle := _from_cells * ((Vector2(bucket) + Vector2(0.5, 0.5)) * ROAD_BUCKET)
+				_nearest_in(bucket, at, middle.distance_to(at) - half, reach, nearest, distances)
+	return nearest
+
+## Looks through `bucket`, which is at least `least` away from `at`, for road cells nearer than those found so far.
+func _nearest_in(bucket : Vector2i, at : Vector2, least : float, reach : float, nearest : Dictionary[int, Vector2],
+		distances : Dictionary[int, float]) -> void:
+	var groups : Dictionary = _road_spots.get(bucket, {})
+	for group : int in groups:
+		var best : float = distances.get(group, reach)
+		if least >= best:
+			continue
+		for spot : Vector2 in groups[group]:
+			var distance := spot.distance_to(at)
+			if distance < best:
+				best = distance
+				nearest[group] = spot
+				distances[group] = distance
 
 func _group_roads() -> void:
-	_road_groups.clear()
+	_road_spots.clear()
+	var groups : Dictionary[Vector2i, int] = {}
 	var group := 0
-	for bucket in _road_buckets.values():
-		for coords : Vector2i in bucket:
-			if _road_groups.has(coords):
-				continue
-			_road_groups[coords] = group
-			var queue : Array[Vector2i] = [coords]
-			while not queue.is_empty():
-				var at : Vector2i = queue.pop_back()
-				for link in ROAD_LINKS:
-					var next := at + link
-					if not _road_groups.has(next) and _has_road(next):
-						_road_groups[next] = group
-						queue.append(next)
-			group += 1
+	for bucket in _road_buckets:
+		for coords : Vector2i in _road_buckets[bucket]:
+			if not groups.has(coords):
+				groups[coords] = group
+				var queue : Array[Vector2i] = [coords]
+				while not queue.is_empty():
+					var at : Vector2i = queue.pop_back()
+					for link in ROAD_LINKS:
+						var next := at + link
+						if not groups.has(next) and _has_road(next):
+							groups[next] = group
+							queue.append(next)
+				group += 1
+			var spots : Dictionary = _road_spots.get_or_add(bucket, {})
+			spots.get_or_add(groups[coords], []).append(_middle(coords))
 	_road_groups_dirty = false
 
 func _has_road(coords : Vector2i) -> bool:
