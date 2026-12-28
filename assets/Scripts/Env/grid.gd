@@ -44,14 +44,12 @@ const ROW_LEAN := 5
 const SPAWN_ATTEMPTS := 100
 ## How many cells right of a building a tree or rock can be and still reach under its art.
 const PIN_REACH := 4
-## How many art pixels a cell covers.
-const CELL_AREA := float(CELL_STEP.x * CELL_STEP.y)
 ## The cells on the giant. A round world gets more of each kind by its size compared to this.
 const GIANT_CELLS := 1818
 ## How many points along the edge of a round world get their own distance from the middle.
 const EDGE_POINTS := 360
 ## How far the drawn area of a round world reaches past its edge, in art pixels, so its last cells are drawn whole.
-const OUTLINE_ROOM := 12.0
+const OUTLINE_ROOM := 32.0
 ## While more than this many meeples wait for a route, as after loading a save, finding routes may
 ## take BUSY_PATH_BUDGET_MS a frame, so the queue empties.
 const PATH_BACKLOG := 30
@@ -111,7 +109,7 @@ var _reach_rows := 0
 ## Bushes that grow back while their row draws them.
 var _regrowing : Array[Standing] = []
 var _amount_scale := 1.0
-var _round_middle := Vector2.ZERO
+var _round_middle := Vector2i.ZERO
 var _round_radius := 0.0
 ## Where meeples can walk, and their routes. Null on test grids that skip _ready.
 var walk : WalkGrid
@@ -523,45 +521,49 @@ func _add_cell(x : int, y : int) -> void:
 ## only, so it stays fast at any size. Each cell gets the shade of the ground in place of its distance to
 ## the edge, and is dark or light land by it (see YardGround).
 func _build_round_world() -> void:
-	var radius := sqrt(world_cells * CELL_AREA / PI)
+	# All of this is in cells, as if the world were seen from right above. The grid's lean then slants the whole world.
+	var radius := sqrt(world_cells / PI)
 	var noise := FastNoiseLite.new()
 	noise.seed = _rng.seed
 	var edge := PackedFloat32Array()
 	for i in range(EDGE_POINTS):
 		var direction := Vector2.from_angle(TAU * i / EDGE_POINTS)
 		edge.append(radius * (1.0 + edge_wobble * noise.get_noise_2dv(direction * 150.0)))
-	# In art pixels a cell sits at (8x - 5y, 5y). The middle is placed so every cell number is 0 or more.
-	var reach := radius * (1.0 + edge_wobble)
+	var reach := ceili(radius * (1.0 + edge_wobble))
 	var inner := radius * (1.0 - edge_wobble)
-	var rows := ceili(reach * 2.0 / CELL_STEP.y) + 1
-	var middle := Vector2(reach, reach)
-	var width := float(CELL_STEP.x)
-	grid_size = maxi(rows, ceili((middle.x + reach + ROW_LEAN * rows) / width) + 1)
+	_round_middle = Vector2i(reach, reach)
+	_round_radius = radius
+	grid_size = reach * 2 + 1
 	_lands.resize(grid_size * grid_size)
 	_lands.fill(YardGround.Land.NONE)
 	for x in range(grid_size):
 		var column : Array = []
 		column.resize(grid_size)
 		_cells.append(column)
-	for y in range(rows):
-		for x in range(maxi(floori((middle.x - reach + ROW_LEAN * y) / width), 0), mini(ceili((middle.x + reach + ROW_LEAN * y) / width), grid_size)):
-			var offset := Vector2(CELL_STEP.x * x - ROW_LEAN * y, CELL_STEP.y * y) - middle
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var offset := Vector2(Vector2i(x, y) - _round_middle)
 			var distance := offset.length()
-			if distance < inner or distance < edge[posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)]:
+			if distance < inner or distance < edge[_edge_point(offset)]:
 				var shade := round_ground.shade_at(Vector2i(x, y))
 				_add_cell(x, y)
 				_edge_distance[Vector2i(x, y)] = shade
 				_lands[x + y * grid_size] = round_ground.land_of(shade)
-	_round_middle = middle * _cell_scale
-	_round_radius = radius * _cell_scale.x
-	round_ground.global_position = to_global(_round_middle).round()
+	var middle := to_global(_cell_position(_round_middle.x, _round_middle.y))
+	round_ground.global_position = middle.round()
+	# The outline's points are evenly spaced as seen on the screen, which the camera counts on.
 	var outline := PackedVector2Array()
 	for i in range(EDGE_POINTS):
-		var point := middle + Vector2.from_angle(TAU * i / EDGE_POINTS) * (edge[i] + OUTLINE_ROOM)
-		outline.append(to_global(point * _cell_scale) - round_ground.global_position)
+		var direction := Vector2.from_angle(TAU * i / EDGE_POINTS)
+		var on_grid := Vector2((direction.x + direction.y * ROW_LEAN / CELL_STEP.y) / CELL_STEP.x, direction.y / CELL_STEP.y)
+		outline.append(direction * (edge[_edge_point(on_grid)] / on_grid.length() + OUTLINE_ROOM))
 	round_ground.set_outline(outline)
 	round_ground.show_lands(_lands, grid_size, self)
 	_amount_scale = _coords_of.size() / float(GIANT_CELLS)
+
+## Which of the world's EDGE_POINTS lies in the direction of `offset`, in cells from the middle.
+func _edge_point(offset : Vector2) -> int:
+	return posmod(roundi(offset.angle() / TAU * EDGE_POINTS), EDGE_POINTS)
 
 func _cell_position(x : int, y : int) -> Vector2:
 	return Vector2((x * CELL_STEP.x - y * ROW_LEAN) * _cell_scale.x, y * CELL_STEP.y * _cell_scale.y)
@@ -662,7 +664,7 @@ func _middle_of_light_area() -> Vector2i:
 	var best_shade := -INF
 	for coords : Vector2i in _edge_distance:
 		var shade : float = _edge_distance[coords]
-		if shade > best_shade and _cell_position(coords.x, coords.y).distance_to(_round_middle) < _round_radius * 0.5:
+		if shade > best_shade and Vector2(coords - _round_middle).length() < _round_radius * 0.5:
 			best = coords
 			best_shade = shade
 	return best
