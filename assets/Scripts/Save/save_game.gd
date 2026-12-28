@@ -351,6 +351,8 @@ func _save_building(grid: Grid, building: Building, index_of: Dictionary) -> Dic
 		entry["level"] = (building as TownHall).level()
 	if building is Storage:
 		entry["stock"] = (building as Storage).held()
+	if building is Barn:
+		entry["crop"] = (building as Barn).crop
 	if building is Farm:
 		entry["growth"] = (building as Farm).growth_state()
 	return entry
@@ -444,6 +446,8 @@ func _restore_building(grid: Grid, entry: Dictionary, restored: Array) -> Buildi
 		return null
 	var building: Building = load(path).instantiate()
 	building.build_order = entry.get("order", 0)
+	if building is Barn:
+		(building as Barn).crop = entry.get("crop", Farm.Crop.WHEAT)
 	var from: int = entry.get("from", -1)
 	if from >= 0 and from < restored.size() and restored[from] != null and restored[from].is_coming_down():
 		building.restore_from(restored[from])

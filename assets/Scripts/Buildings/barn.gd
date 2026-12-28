@@ -18,6 +18,8 @@ const GROUP := &"barns"
 @export var farm_scene : PackedScene
 
 var plots : Array[BarnPlot] = []
+## What all of its farms grow. The player picks it in the barn's panel.
+var crop := Farm.Crop.WHEAT
 
 ## The whole plot area has to be on the ground, free of buildings, and kept for no other barn.
 ## Trees, rocks and bushes in it are cleared after placing. A barn being moved has its farms
@@ -79,6 +81,17 @@ func complete() -> void:
 	for plot in plots:
 		if plot is Farm and plot.is_in_group(COMPLETED_GROUP):
 			plot.start_growing()
+
+## Changes what all of its farms grow. Each starts again from bare ground.
+func set_crop(new_crop : Farm.Crop) -> void:
+	crop = new_crop
+	for plot in plots:
+		if is_instance_valid(plot) and plot is Farm:
+			(plot as Farm).set_crop(new_crop)
+
+func carry_over(old : Building) -> void:
+	super(old)
+	crop = (old as Barn).crop
 
 func slots() -> int:
 	var total := base_slots

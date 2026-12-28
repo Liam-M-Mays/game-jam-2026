@@ -75,9 +75,11 @@ func test_a_moved_building_is_built_from_its_old_self() -> void:
 func test_a_moved_barn_rebuilds_its_farm_in_the_same_place() -> void:
 	await _set_up()
 	var old_area := _barn.area_at(_grid, _barn.cells[0])
+	_barn.set_crop(Farm.Crop.BERRIES)
 	var site : Barn = _barn.rebuild_at(_grid, _grid.free_cells_at(_grid.at(9, 9).position, _barn.footprint, _barn.footprint_depth))
 	check_eq(site.plots.size(), 1, "the new barn has a farm")
 	check(site.plots[0] is Farm and site.plots[0].cells[0] == _grid.at(9, 7), "the farm keeps its place in the plot area")
 	var new_area := site.area_at(_grid, site.cells[0])
+	check_eq(site.crop, Farm.Crop.BERRIES, "the new barn grows what the old one did")
 	check(new_area.all(func(c : Cell): return c.kept_for == site), "the new plot area is kept for the new barn")
 	check(old_area.all(func(c : Cell): return c.kept_for == null), "the old plot area is free again")

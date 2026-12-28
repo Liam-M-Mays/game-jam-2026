@@ -1,6 +1,6 @@
 extends Job
 class_name FarmJob
-## The barn's worker harvests one of the barn's ripe farms.
+## The barn's worker harvests one of the barn's ripe farms. Berries it picks bit by bit, until the bush is empty.
 
 var farm : Farm
 var _timer := 0.0
@@ -23,8 +23,9 @@ func update(worker : Meeple, delta : float) -> bool:
 	if _timer < farm.harvest_time:
 		return false
 	farm.harvest_crop()
+	_timer = 0.0
 	worker.did_work()
-	return true
+	return not farm.can_harvest_now()
 
 func abort(_worker : Meeple) -> void:
 	_timer = 0.0

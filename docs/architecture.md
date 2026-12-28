@@ -773,6 +773,8 @@ classDiagram
         +plot_offsets: Array[Vector2i]
         +plots: Array[BarnPlot]
         +farm_scene: PackedScene
+        +crop: Farm.Crop, what all its farms grow
+        +set_crop(crop)
         +slots(): int
         +has_room_for(plot): bool
         +find_work(worker): FarmJob
@@ -810,8 +812,14 @@ classDiagram
         +grow_time: float
         +food_per_harvest: int
         +harvest_time: float
+        +berry_sheet: Texture2D
+        +berries_showing: Array[int], one for each picture
+        +crop(): Crop, WHEAT or BERRIES
+        +set_crop(crop)
         +is_ripe() / can_harvest_now()
         +harvest_crop()
+        +berries(): int
+        +can_harvest_early() / harvest_early()
         +grow_stages(): int
         +start_growing()
     }

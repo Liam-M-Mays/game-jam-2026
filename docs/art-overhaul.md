@@ -41,6 +41,7 @@ The ground has no picture. `assets/Shaders/yard_ground.gdshader` draws it from c
 | Lumberjack | `Buildings/lumberjack.png`, the second of its 2 directions | Number for now |
 | Miner | `Buildings/miner.png`, the first of its 2 directions | Number for now |
 | Farm (wheat) | `Buildings/wheat.png` | None needed |
+| Farm (berries), new in the game | `Buildings/berries.png` | None needed |
 | Small tree, big tree | `Environment/trees.png`, `big_trees.png`, 4 looks each | None needed |
 | Small rock, big rock | `Environment/rocks.png`, `big_rocks.png`, 4 looks each | None needed |
 | Grid cell | `Environment/cell.png` | None needed |
@@ -76,7 +77,6 @@ It stays in `ART/ART_Rework/` until its logic is agreed in an issue.
 |---|---|
 | Longhouse, 2 directions | Deciding which home it is. Its sheet also has to be split evenly |
 | L-shaped house, 4 directions | Turning buildings, and an L-shaped footprint |
-| Berries, 9 stages | A second farm crop. This is a farm plot; the wild bush stays its own thing |
 | Tavern, furnace, animal fence | Their rules |
 | Second direction of the lumberjack and the miner | Turning buildings |
 
