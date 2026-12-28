@@ -30,7 +30,7 @@ func at_of(c : Vector2i) -> Vector2: return Vector2(8 * c.x - 5 * c.y, 5 * c.y)
 
 ## The game's own light and dark land.
 func make_biomes(_noise_seed : int) -> void:
-	for c : Vector2i in grid._coords_of.values(): biome[c] = grid._dark[c.x + c.y * grid.grid_size]
+	for c : Vector2i in grid._coords_of.values(): biome[c] = grid._lands[c.x + c.y * grid.grid_size]
 
 ## Still water: a few boxes of cells laid over each other. Cells far enough from the shore are deep.
 func pool(at : Vector2i, boxes : Array) -> void:

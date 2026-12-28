@@ -64,7 +64,7 @@ void fragment() {
 	} else {
 		int b = at(jitter(p)).y == 0 ? at(jitter(p)).x : cell.x;
 		bool tone = cell_tones && rnd(c, 8) < 0.42;
-		col = b == 0 ? (tone ? hex(0x5a993a) : hex(0x61a53f)) : (tone ? hex(0x37653d) : hex(0x3d6f43));
+		col = b == 0 ? (tone ? hex(0x4c8431) : hex(0x549036)) : (tone ? hex(0x37653d) : hex(0x3d6f43));
 		if (sand) {
 			bool near = false;
 			ivec2 j = jitter(p);
