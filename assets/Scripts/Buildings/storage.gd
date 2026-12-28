@@ -90,6 +90,16 @@ func restore_stock(amount : int) -> void:
 	Inventory.pile_changed(kind, _stock, 0)
 	_refresh()
 
+## Puts up to `amount` drops in the pile at once, as if builders had carried them here. Returns how many fit.
+## The dev tools use this.
+func add_stock(amount : int) -> int:
+	var fit := clampi(amount, 0, capacity() - _stock - _en_route)
+	if fit > 0:
+		_stock += fit
+		Inventory.pile_changed(kind, fit, 0)
+		_refresh()
+	return fit
+
 func has_room() -> bool:
 	return _stock + _en_route < capacity()
 

@@ -20,7 +20,7 @@ Mighty Meeple is a Godot 4.7.2 game (GDScript, GL Compatibility renderer). Three
 
 ## How to build a change
 
-- Change the code where it is. No parallel game, no new top-level folder, no `sim/` and `view/` split.
+- Change the code where it is. No parallel game, no new top-level folder, no `sim/` and `view/` split. Editor plugins are the one exception: they go in `addons/`, because Godot only loads them from there.
 - Anything a person would tweak stays a node in a scene: the camera, the ground, the HUD, buildings. Only things there are thousands of become data: meeples, cells, trees, rocks, bushes, and drops, both loose and stored.
 - Godot's y-sort stays. A meeple as data is drawn as one canvas item under `Grid`, so it sorts with the building nodes.
 - Keep the look. A meeple, tree or building looks and moves as it does now, unless its issue says otherwise.

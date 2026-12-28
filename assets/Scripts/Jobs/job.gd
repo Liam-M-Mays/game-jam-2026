@@ -7,6 +7,10 @@ var cancelled := false
 func place() -> Vector2:
 	return Vector2.ZERO
 
+## What the job is, in a few words, like "Bring wood to the Small Hut". The dev tools show it.
+func describe() -> String:
+	return "A job"
+
 func start(_worker : Meeple) -> void:
 	pass
 

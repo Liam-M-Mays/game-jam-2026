@@ -52,6 +52,15 @@ func place() -> Vector2:
 		return _pile.global_position
 	return _drop.global_position
 
+func describe() -> String:
+	var what := "2 %s" % kind if _partner != null else kind
+	var text := "Bring %s to the %s" % [what, site.display_name() if is_instance_valid(site) else "site"]
+	if _carrying:
+		text += ", carrying it"
+	if extra:
+		text += " (extra)"
+	return text
+
 func start(worker : Meeple) -> void:
 	carrier = null
 	if _pile != null or _from != null:
